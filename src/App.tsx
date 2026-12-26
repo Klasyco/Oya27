@@ -45,7 +45,7 @@ function Home({ live }: { live: boolean }) {
       <div className="px-4 pt-6 pb-4 sm:px-11 sm:pt-10 sm:pb-6 lg:px-[54px] lg:pt-16 lg:pb-8">
         <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#755535] bg-[#2b1d27] px-3 py-1.5 text-[12px] font-semibold tracking-[0.16em] text-gold"><Sparkles size={14} /> THE 2027 COUNTDOWN</p>
         <h1 id="hero-title" className="font-poster text-[clamp(2.65rem,10vw,6rem)] leading-none">Oya<span className="gold-fill bg-clip-text text-transparent">27</span><span className="sr-only">: Countdown to 2027</span></h1>
-        <p className="mt-4 max-w-[440px] text-[15px] text-[#e0d4e9] sm:text-base leading-[1.55]">One city. One countdown. Lagos, see you at midnight.</p>
+        <p className="mt-4 max-w-[440px] text-[15px] text-[#e0d4e9] sm:text-base leading-[1.55]">Wherever you are, let’s count down to 2027 together.</p>
         <div className="mt-5 max-w-[472px] sm:mt-6"><Countdown live={live} /></div>
         <div className="mt-5 flex flex-wrap gap-2 sm:mt-6 sm:gap-2.5">
           <a href="#experiences" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg gold-fill px-2.5 sm:px-4 text-sm font-bold text-[#261806] hover:brightness-110">Take a look <ArrowDown size={15} /></a>
@@ -53,14 +53,14 @@ function Home({ live }: { live: boolean }) {
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-[#715779]/35 bg-[#130d1c]/85 px-4 py-3 text-sm text-[#d5c6de] sm:px-11 lg:px-[54px]">
-        <span className="inline-flex items-center gap-2"><Globe2 size={15} className="text-gold" /> Lagos · UTC+1</span>
+        <span className="inline-flex items-center gap-2"><Globe2 size={15} className="text-gold" /> Midnight · UTC+1</span>
         <span className="inline-flex items-center gap-2 font-display font-medium tracking-wide"><span className="text-gold">✦</span> JAN 01, 2027</span>
       </div>
     </section>
     <section id="experiences" className="scroll-mt-5 py-16 lg:py-24" aria-labelledby="experiences-title">
       <p className="flex items-center gap-2 text-[12px] font-bold tracking-[0.2em] text-gold"><span className="h-px w-5 bg-gold" /> BEFORE MIDNIGHT</p>
       <h2 id="experiences-title" className="mt-2 font-display text-3xl font-bold tracking-[-0.06em] sm:text-[40px]">What’s the plan?</h2>
-      <p className="mt-2 text-sm leading-[1.55] text-muted">Send a wish, look back at your year or find your way around Lagos.</p>
+      <p className="mt-2 text-sm leading-[1.55] text-muted">Send a wish, look back at your year or leave something behind.</p>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {features.map(({ route, nav: title, description, color, cta }) => <a key={route} href={route} aria-label={title} className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm transition-transform hover:-translate-y-1">
           <div className="relative grid h-60 place-items-center overflow-hidden rounded-xl bg-[#100d18]">
@@ -86,6 +86,6 @@ export default function App({ route, live = false }: { route?: string; live?: bo
     <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-gold focus:p-3 focus:text-ink">Skip to content</a>
     <Header path={path} />
     {view ? <main id="main" className={`${width} flex-1 pt-8 pb-12 sm:pt-12`}>{view}</main> : <Home live={live} />}
-    <footer className="mt-auto border-t border-white/10 bg-ink"><div className={`${width} flex flex-wrap items-center justify-between gap-2 py-4`}><Brand /><p className="text-sm leading-[1.55] text-muted">See you in 2027, Lagos.</p><a href="/dev" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-gold">Developer tools <ArrowUpRight size={15} /></a></div></footer>
+    <footer className="mt-auto border-t border-white/10 bg-ink"><div className={`${width} flex flex-wrap items-center justify-between gap-2 py-4`}><Brand /><p className="text-sm leading-[1.55] text-muted">See you in 2027.</p><a href="/dev" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-gold">Developer tools <ArrowUpRight size={15} /></a></div></footer>
   </div>
 }
