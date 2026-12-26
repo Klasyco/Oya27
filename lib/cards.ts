@@ -44,7 +44,10 @@ export function cardLink(card: Card, origin: string) {
   const url = new URL('/' + card.kind, origin)
   const bytes = new TextEncoder().encode(pack(card).join('\0'))
   const id = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
-  url.search = new URLSearchParams({ title: card.title, id }).toString()
+  if (card.kind !== 'wrapped' || unpack(card.kind, id)?.title !== card.title) {
+    url.searchParams.set('title', card.title)
+  }
+  url.searchParams.set('id', id)
   return url.href
 }
 
