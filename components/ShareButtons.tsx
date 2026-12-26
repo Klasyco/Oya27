@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Download, Link2, MessageCircle, Share2, Sparkles } from 'lucide-react'
-import { cardHeight, cardLabel, cardQuery, palettes, type Card } from '../lib/cards'
+import { cardHeight, cardLabel, cardLink, cardQuery, palettes, type Card } from '../lib/cards'
 
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#725980] bg-[#251a31] px-3 py-2 text-sm font-semibold text-white hover:bg-[#392647] disabled:opacity-70'
 
@@ -62,52 +62,115 @@ export function CardPreview({ card }: { card: Card }) {
   </div>
 }
 
+function canShareFile(file: File) {
+  try {
+    return typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] }) === true
+  } catch {
+    return false
+  }
+}
+
+async function fetchImage(card: Card, signal: AbortSignal) {
+  const url = `/api/og/${card.kind}?${cardQuery(card)}`
+  const response = await fetch(url, { signal })
+  if (!response.ok || !response.headers.get('content-type')?.includes('image/png')) throw Error('PNG unavailable')
+  const blob = await response.blob()
+  if (!blob.size) throw Error('Empty PNG')
+  return blob
+}
+
+function download(file: File) {
+  const url = URL.createObjectURL(file)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = file.name
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 30000)
+}
+
 export default function ShareButtons({ card }: { card: Card }) {
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const [link, setLink] = useState('')
-  const query = cardQuery(card).toString()
-  const makeLink = () => new URL(`/${card.kind}?${query}`, window.location.origin).href
-  async function getImage() {
-    const res = await fetch(`/api/og/${card.kind}?${query}`, { signal: AbortSignal.timeout(10000) }).catch(() => null)
-    if (res?.ok && res.headers.get('content-type')?.includes('image/png')) return res.blob()
-    return canvasImage(card)
-  }
-  async function save(share: boolean) {
+  const [file, setFile] = useState<File | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const [whatsapp, setWhatsapp] = useState('')
+  const makeLink = () => cardLink(card, window.location.origin)
+  const native = !!file && canShareFile(file)
+
+  // Fetch before the tap so the native share sheet still has user activation.
+  useEffect(() => {
+    let active = true
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), 10000)
+    setFile(null)
+    setFailed(false)
+    fetchImage(card, controller.signal)
+      .catch(error => {
+        if (!active) throw error
+        return canvasImage(card)
+      })
+      .then(blob => {
+        if (active) setFile(new File([blob], `oya27-${card.kind}.png`, { type: 'image/png' }))
+      })
+      .catch(() => { if (active) setFailed(true) })
+      .finally(() => window.clearTimeout(timeout))
+    return () => {
+      active = false
+      controller.abort()
+      window.clearTimeout(timeout)
+    }
+  }, [card, retry])
+
+  async function save(action: 'download' | 'share' | 'whatsapp') {
+    if (!file || busy) return
     setBusy(true)
-    setStatus(share ? 'Preparing to share…' : 'Preparing PNG…')
+    setStatus('')
+    setWhatsapp('')
     try {
-      const blob = await getImage()
-      const file = new File([blob], `oya27-${card.kind}.png`, { type: 'image/png' })
-      if (share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: card.title })
-        setStatus('Your card is ready to share.')
+      if (action !== 'download' && canShareFile(file)) {
+        const text = card.kind === 'wish' ? `Happy New Year! From ${card.from}` : `My 2026 Wrapped: ${card.title}`
+        if (action === 'whatsapp') setStatus('Choose WhatsApp in the share sheet.')
+        await navigator.share({ files: [file], text })
+        setStatus('Your card was shared.')
+      } else if (action === 'whatsapp') {
+        download(file)
+        const instruction = 'Your card was downloaded. Attach the PNG from Downloads in WhatsApp.'
+        const url = 'https://wa.me/?text=' + encodeURIComponent(instruction + '\n' + makeLink())
+        setStatus(instruction)
+        setWhatsapp(url)
+        window.open(url, '_blank', 'noopener,noreferrer')
+      } else if (action === 'download') {
+        download(file)
+        setStatus('PNG download started.')
       } else {
-        const url = URL.createObjectURL(blob)
-        const anchor = document.createElement('a')
-        anchor.href = url
-        anchor.download = file.name
-        anchor.click()
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-        setStatus(share ? 'File sharing isn’t available here. Your PNG was downloaded instead.' : 'PNG download started.')
+        setStatus('File sharing isn’t available. Download the PNG instead.')
       }
     } catch (error) {
-      setStatus(error instanceof Error && error.name === 'AbortError' ? 'Sharing cancelled.' : 'Couldn’t export your card. Try again.')
+      setStatus(error instanceof Error && error.name === 'AbortError' ? 'Sharing cancelled.' : 'Couldn’t share your card. Try downloading the PNG.')
     } finally { setBusy(false) }
   }
 
   return <div className="mt-4">
     <div className="flex flex-wrap justify-center gap-2">
-      <button className={button} disabled={busy} onClick={() => void save(false)}><Download size={16} /> Download</button>
-      <button className={button} disabled={busy} onClick={() => void save(true)}><Share2 size={16} /> Share image</button>
-      <button className={button} onClick={async () => {
-        try { await navigator.clipboard.writeText(makeLink()); setLink(''); setStatus('Card link copied.') }
-        catch { setLink(makeLink()); setStatus('Copy the link manually below.') }
+      <button type="button" className={button} disabled={busy || !file} onClick={() => void save('download')}><Download size={16} /> Download</button>
+      <button type="button" className={button} disabled={busy || !native} onClick={() => void save('share')}><Share2 size={16} /> Share image</button>
+      <button type="button" className={button} onClick={async () => {
+        const url = makeLink()
+        setWhatsapp('')
+        try { await navigator.clipboard.writeText(url); setLink(''); setStatus('Card link copied.') }
+        catch { setLink(url); setStatus('Copy the link manually below.') }
       }}><Link2 size={16} /> Copy link</button>
-      <button className={button} onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(makeLink())}`, '_blank', 'noopener,noreferrer')}><MessageCircle size={16} /> WhatsApp</button>
+      <button type="button" className={button} disabled={busy || !file} onClick={() => void save('whatsapp')}><MessageCircle size={16} /> WhatsApp</button>
     </div>
-    <p className="mt-3 text-center text-sm text-muted">Anyone with the card link can read its contents. To attach the PNG in WhatsApp, download it first.</p>
-    {link && <input aria-label="Card link" readOnly value={link} onFocus={event => event.target.select()} className="mt-2 min-h-11 w-full rounded-lg border border-[#725980] bg-ink px-3 text-sm" />}
-    {status && <p role="status" className="mt-2 text-center text-sm text-gold">{status}</p>}
+    <p className="mt-3 text-center text-sm text-muted">Anyone with the card link can read its contents. {file && (native ? 'Choose WhatsApp in the share sheet to send the PNG.' : 'WhatsApp downloads the PNG first so you can attach it.')}</p>
+    {link && <input aria-label="Card link" readOnly value={link} onFocus={event => event.currentTarget.select()} className="mt-2 min-h-11 w-full rounded-lg border border-[#725980] bg-ink px-3 text-sm" />}
+    <div role="status" className="mt-2 text-center text-sm text-gold">
+      {failed ? <button type="button" className="underline" onClick={() => setRetry(n => n + 1)}>Couldn’t prepare PNG. Try again</button> : !file && !status ? 'Preparing PNG…' : status}
+      {whatsapp && <> <a className="underline" href={whatsapp} target="_blank" rel="noopener noreferrer">Open WhatsApp</a></>}
+    </div>
   </div>
 }

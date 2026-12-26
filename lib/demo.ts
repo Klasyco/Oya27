@@ -1,3 +1,13 @@
+// Shared wish links use the positions of these options. Append new entries to preserve old links.
+export const closings: Record<string, string> = {
+  Friend: 'So glad we get another year of friendship.',
+  Mum: 'Thank you for always showing up for me.',
+  Dad: 'Thank you for always having my back.',
+  Boss: 'Thank you for your guidance this year.',
+  'Babe / Boyfriend': 'Here’s to another year of us.',
+  Sibling: 'Here’s to more memories together.',
+}
+
 export const wishes: Record<string, string[]> = {
   Sweet: [
     'May 2027 be gentle with you and generous with the things that make you smile.',

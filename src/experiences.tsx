@@ -4,9 +4,9 @@ import type { Map as LeafletMap } from 'leaflet'
 import Countdown from '../components/Countdown'
 import { celebrate } from '../components/Fireworks'
 import ShareButtons, { CardPreview } from '../components/ShareButtons'
-import { palettes, parseCard, type Card } from '../lib/cards'
+import { wrappedText, palettes, parseCard, type Card } from '../lib/cards'
 import { sanitizeText } from '../lib/sanitize'
-import { wishes, spotTypes, categories, samplePosts, type Post, type Category, type SpotType } from '../lib/demo'
+import { closings, wishes, spotTypes, categories, samplePosts, type Post, type Category, type SpotType } from '../lib/demo'
 
 const surface = 'min-w-0 rounded-2xl border border-[#3d2e4c] bg-panel p-4 sm:p-6'
 const control = 'mt-1.5 min-h-11 w-full rounded-lg border border-[#574568] bg-[#110d19] px-3 py-2 text-sm text-white placeholder:text-[#b1a3bd]'
@@ -61,7 +61,6 @@ export function Wish() {
     const text = available[Math.floor(Math.random() * available.length)]
     lastWish.current = text
     const relationship = String(form.get('relationship'))
-    const closings: Record<string, string> = { Friend: 'So glad we get another year of friendship.', Mum: 'Thank you for always showing up for me.', Dad: 'Thank you for always having my back.', Boss: 'Thank you for your guidance this year.', 'Babe / Boyfriend': 'Here’s to another year of us.', Sibling: 'Here’s to more memories together.' }
     window.requestAnimationFrame(() => { setCard({ kind: 'wish', from, title: `To ${to}`, text: `${text} ${closings[relationship] ?? ''}`, theme }); setBusy(false); celebrate() })
   }
   return <>
@@ -72,7 +71,7 @@ export function Wish() {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={field}>Your name<input required name="from" maxLength={36} className={control} placeholder="e.g. Tobi" /></label>
           <label className={field}>Recipient’s name<input required name="to" maxLength={36} className={control} placeholder="e.g. Amina" /></label>
-          <SelectField label="Relationship" name="relationship" options={['Friend', 'Mum', 'Dad', 'Boss', 'Babe / Boyfriend', 'Sibling']} />
+          <SelectField label="Relationship" name="relationship" options={Object.keys(closings)} />
           <SelectField label="Tone" name="tone" options={Object.keys(wishes)} />
         </div>
         <fieldset className="mt-5"><legend className={field}>Card template</legend><div className="mt-2 flex flex-wrap gap-2">
@@ -115,7 +114,7 @@ export function Wrapped() {
     setBusy(true)
     const [word, win, survived, song, energy] = answers.map((answer, index) => sanitizeText(answer, index === 0 ? 25 : 75))
     window.requestAnimationFrame(() => {
-      setCard({ kind: 'wrapped', from: '', title: titles[survived] ?? 'Ready for What’s Next', theme: 'purple', text: `My 2026 in a word: ${word}\nBiggest win: ${win}\nI survived: ${survived}\nOn repeat: ${song}\n2027 energy: ${energy}` })
+      setCard({ kind: 'wrapped', from: '', title: titles[survived] ?? 'Ready for What’s Next', theme: 'purple', text: wrappedText([word, win, survived, song, energy]) })
       setBusy(false)
       celebrate()
     })
