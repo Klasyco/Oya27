@@ -1,11 +1,14 @@
-import { useState } from 'react'
 import { samplePosts } from '../lib/demo'
 
 export default function MenuPreview({ route }: { route: '/wish' | '/wrapped' | '/map' | '/wall' }) {
-  const [mapFailed, setMapFailed] = useState(false)
   switch (route) {
     case '/wish':
-      return <img src="/wish-preview.png" alt="A New Year wish from Tobi to Amina" width={1080} height={1350} loading="lazy" className="absolute inset-0 mx-auto size-full max-w-[310px] object-cover object-bottom" />
+      return <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#241912] px-4 text-center">
+        <p className="text-xs font-bold tracking-widest text-gold">MY 2027 WISH</p>
+        <p className="font-display text-2xl leading-tight font-bold text-[#ffe1a2]">To Amina</p>
+        <p className="max-w-[24ch] text-sm leading-[1.55]">May 2027 bring you good news, long laughs and more time with the people you love.</p>
+        <p className="text-sm font-semibold text-gold">From Tobi</p>
+      </div>
     case '/wrapped':
       return <div className="flex h-full w-full flex-col justify-center gap-3 bg-[#211632] px-3 text-center">
         <p className="text-xs font-bold tracking-widest text-[#d8b6ff]">MY 2026 WRAPPED</p>
@@ -13,10 +16,27 @@ export default function MenuPreview({ route }: { route: '/wish' | '/wrapped' | '
         <p className="text-sm leading-[1.55]">My year in a word: Growth<br />Biggest win: My first flat<br />I survived: A setback<br />On repeat: Essence<br />2027 energy: Peace</p>
       </div>
     case '/map':
-      return mapFailed ? <p className="p-4 text-center text-sm">The map couldn’t load. Try again when you’re online.</p> : <>
-        <img src="https://tile.openstreetmap.org/10/521/493.png" alt="Lagos and the lagoon" loading="lazy" onError={() => setMapFailed(true)} className="absolute inset-0 size-full object-cover object-[65%_50%] saturate-75" />
-        <span className="absolute right-0 bottom-0 bg-ink px-2 py-1 text-[11px]">© OpenStreetMap contributors</span>
-      </>
+      return <svg aria-hidden="true" viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full bg-[#122328]">
+        <defs>
+          <pattern id="city-blocks" width="66" height="46" patternUnits="userSpaceOnUse" patternTransform="rotate(-22)">
+            <path d="M0 0H66V46H0Z M22 0V46 M0 23H66" fill="none" stroke="#294147" strokeWidth="2" />
+          </pattern>
+        </defs>
+        <rect width="320" height="240" fill="url(#city-blocks)" />
+        <path d="M5 40L66 15L83 57L22 82Z M214 197L295 164L317 219L236 252Z" fill="#22473e" />
+        <path d="M-20 207C74 222 68 115 173 123S227 18 346 43" stroke="#195067" strokeWidth="26" fill="none" />
+        <g fill="none" stroke="#48666b" strokeWidth="5">
+          <path d="M-10 127L330 -10M-10 260L330 123M46 -10L153 256M161 -10L268 256" />
+          <path d="M-10 159Q130 108 181 146T343 213" stroke="#789693" />
+        </g>
+        {[[105, 97, '#96dbce'], [164, 154, '#f5ca70'], [222, 94, '#c9a6ff']].map(([x, y, color]) =>
+          <g key={x} transform={`translate(${x} ${y})`} fill={String(color)}>
+            <ellipse rx="13" ry="5" opacity=".3" />
+            <path d="M0 0C-3-4-14-15-14-24a14 14 0 1 1 28 0C14-15 3-4 0 0Z" stroke="#122328" strokeWidth="2" />
+            <circle cy="-24" r="5" fill="#122328" />
+          </g>
+        )}
+      </svg>
     case '/wall':
       return <div className="w-full divide-y divide-white/10 px-4">
         {samplePosts.slice(0, 2).map(post => <div key={post.id} className="py-3">

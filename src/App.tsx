@@ -9,7 +9,7 @@ import { CommunityMap, Dev, Wall, Wish, Wrapped } from './experiences'
 const features = [
   { route: '/wish', nav: 'Wish', description: 'Put their name on a New Year card. Send it before midnight.', cta: 'Make a wish', color: '#f5ca70' },
   { route: '/wrapped', nav: 'Wrapped', description: 'Answer five questions. Get your 2026 in one story.', cta: 'Tell my story', color: '#c9a6ff' },
-  { route: '/map', nav: 'Lagos Map', description: 'Check the map before you head out tonight.', cta: 'Open the map', color: '#96dbce' },
+  { route: '/map', nav: 'Map', description: 'Check the map before you head out tonight.', cta: 'Open the map', color: '#96dbce' },
   { route: '/wall', nav: 'The Wall', description: 'What are you leaving in 2026? Write it down without your name.', cta: 'Visit The Wall', color: '#f5accb' },
 ] as const
 const nav = [{ route: '/', nav: 'Home' }, ...features, { route: '/dev', nav: 'Developers' }]
