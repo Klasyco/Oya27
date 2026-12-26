@@ -11,6 +11,33 @@ const fields = [
   ['energy', '2027 ENERGY'],
 ] as const
 
+function backgroundFor(survived: string, energy: string) {
+  const mood = energy.toLowerCase()
+  if (mood === 'no gree' || ['all of the above', 'sapa', 'nepa', 'heartbreak'].includes(survived.toLowerCase())) {
+    return 'bg9-wrapped-survivor.jpg'
+  }
+  if (mood === 'focus' || mood === 'peace') return 'bg8-wrapped-purple.jpg'
+  return 'bg7-wrapped-gold.jpg'
+}
+
+async function loadBackground(file: string) {
+  try {
+    const url = new URL('/cards/' + file, process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000')
+    const response = await fetch(url, { signal: AbortSignal.timeout(3000) })
+    if (!response.ok) return null
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    // Reject HTML error pages, Git LFS pointers and incomplete JPEGs.
+    if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes.at(-2) !== 0xff || bytes.at(-1) !== 0xd9) return null
+    let binary = ''
+    for (let i = 0; i < bytes.length; i += 8192) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
+    }
+    return 'data:image/jpeg;base64,' + btoa(binary)
+  } catch {
+    return null
+  }
+}
+
 export async function GET(request: Request) {
   const limited = enforceRateLimit(request, 'og:wrapped', 10, 60_000)
   if (limited) return limited
@@ -19,6 +46,7 @@ export async function GET(request: Request) {
   // Existing shared stories store five labeled lines in a single text field.
   const legacy = params.get('text')?.trim().split(/\r?\n/)
   const answers = fields.map(([key, label], index) => ({
+    key,
     label,
     value: clean(params.get(key) ?? legacy?.[index]?.replace(/^[^:]+:\s*/, '') ?? null, 100),
   }))
@@ -26,9 +54,14 @@ export async function GET(request: Request) {
     return Response.json({ error: 'Provide a title and at least one answer.' }, { status: 400 })
   }
 
+  const survived = answers.find(row => row.key === 'survived')?.value ?? ''
+  const energy = answers.find(row => row.key === 'energy')?.value ?? ''
+  const background = await loadBackground(backgroundFor(survived, energy))
   const gold = '#f5cb73'
   return png(
-    <div style={{ display: 'flex', flexDirection: 'column', width: 1080, height: 1920, backgroundColor: '#070510', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', width: 1080, height: 1920, backgroundColor: '#070510', backgroundImage: 'radial-gradient(ellipse at 50% 0%, #28133b, #070510 72%)', overflow: 'hidden' }}>
+      {background && <img alt="" src={background} width={1080} height={1920} style={{ position: 'absolute', top: 0, left: 0, objectFit: 'cover' }} />}
+      {background && <div style={{ position: 'absolute', top: 0, left: 0, width: 1080, height: 1920, backgroundColor: 'rgba(5, 3, 12, 0.45)' }} />}
       <div style={{ display: 'flex', flexDirection: 'column', margin: '110px 92px 0', width: 896 }}>
         <div style={{ display: 'flex', alignItems: 'center', fontFamily: 'Inter', fontWeight: 600, fontSize: 30, letterSpacing: 6, color: gold }}>
           <div style={{ width: 54, height: 4, backgroundColor: gold, marginRight: 24 }} />
