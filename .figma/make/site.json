@@ -1,0 +1,14 @@
+{
+  "title": "Oya27 · New Year Countdown",
+  "description": "Celebrate the countdown to 2027 with New Year wishes, year-in-review cards, a community map, and a shared wall.",
+  "robots": {
+    "index": false
+  },
+  "icons": {
+    "icon": "/favicon.png?v=27"
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

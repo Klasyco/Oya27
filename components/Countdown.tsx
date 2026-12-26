@@ -1,0 +1,45 @@
+import { useEffect, useState } from 'react'
+import { secondsLeft } from '../lib/countdown'
+import Fireworks from './Fireworks'
+
+export default function Countdown({ live }: { live?: boolean }) {
+  const [seconds, setSeconds] = useState(() => secondsLeft())
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    let offset = 0
+    let previous = secondsLeft()
+    const controller = new AbortController()
+    function tick() {
+      const next = secondsLeft(Date.now() + offset)
+      setSeconds(next)
+      if (previous > 0 && next === 0) setShow(true)
+      previous = next
+    }
+    if (live) {
+      const start = Date.now()
+      void fetch('/api/countdown', { signal: controller.signal, cache: 'no-store' }).then(res => res.json()).then(({ serverTime }) => {
+        const remote = Date.parse(serverTime)
+        if (Number.isFinite(remote)) { offset = remote - (Date.now() + start) / 2; tick() }
+      }).catch(() => {})
+    }
+    tick()
+    const timer = window.setInterval(tick, 250)
+    return () => { controller.abort(); window.clearInterval(timer) }
+  }, [live])
+  const units = [
+    ['Days', Math.floor(seconds / 86400)],
+    ['Hours', Math.floor(seconds / 3600) % 24],
+    ['Minutes', Math.floor(seconds / 60) % 60],
+    ['Seconds', seconds % 60],
+  ] as const
+  return <>
+    <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5" role="timer" aria-label="Time until 2027">
+      {units.map(([label, value]) => <div key={label} className="flex min-w-0 flex-col items-center rounded-[12px] border border-[#66506d] bg-[#21172d]/90 px-0.5 py-2.5 sm:py-3">
+        <span suppressHydrationWarning className="font-poster text-[clamp(1.55rem,5.4vw,2.9rem)] leading-none text-[#ffe1a2] tabular-nums">{String(value).padStart(2, '0')}</span>
+        <span className="mt-1.5 text-[12px] font-semibold text-[#ded0e8] sm:tracking-[0.12em] sm:uppercase">{label}</span>
+      </div>)}
+    </div>
+    <p suppressHydrationWarning role="status" className="sr-only">{seconds === 0 ? 'Happy New Year!' : ''}</p>
+    <Fireworks active={show} />
+  </>
+}
