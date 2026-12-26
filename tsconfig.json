@@ -14,10 +14,15 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
-    "jsx": "react-jsx",
+    "jsx": "preserve",
+    "allowJs": true,
+    "incremental": true,
+    "esModuleInterop": true,
+    "plugins": [{ "name": "next" }],
     "types": ["node"],
     "strict": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "app", "components", "lib", "vite.config.ts"]
+  "include": ["next-env.d.ts", ".next/types/**/*.ts", "app", "src", "components", "lib"],
+  "exclude": ["node_modules"]
 }

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="170 185 880 880" width="880" height="880">
+  <defs>
+    <linearGradient id="gold" x2=".2" y2="1">
+      <stop stop-color="#ffe166"/>
+      <stop offset=".5" stop-color="#ffca1d"/>
+      <stop offset="1" stop-color="#ffb800"/>
+    </linearGradient>
+    <radialGradient id="night" cx=".5" cy=".18" r=".85">
+      <stop stop-color="#321342"/>
+      <stop offset="1" stop-color="#140322"/>
+    </radialGradient>
+  </defs>
+  <rect x="184" y="197" width="852" height="856" rx="329" fill="url(#night)" stroke="url(#gold)" stroke-width="21"/>
+  <path fill="#fff" fill-rule="evenodd" d="M449 514C367 514 297 587 297 673C297 751 348 804 418 804C500 804 569 729 569 642C569 566 519 514 449 514ZM444 571C482 571 509 599 509 644C509 700 470 745 426 745C385 745 357 717 357 674C357 617 396 571 444 571Z"/>
+  <path fill="url(#gold)" d="M575 596C582 546 618 513 667 513C718 513 753 547 753 593C753 628 734 651 704 677L636 737H753L749 794H552C557 739 581 706 621 672L667 633C687 616 694 605 694 593C694 577 682 568 665 568C648 568 635 579 633 596ZM766 518H944L943 564L822 794H757L875 574H760Z"/>
+  <path fill="url(#gold)" d="M624 469L617 342C615 316 654 318 650 343ZM609 490Q594 429 541 398C515 382 546 358 563 382Q598 422 609 490ZM600 506Q542 450 464 456C435 458 442 419 467 425Q549 440 600 506ZM633 496Q655 438 703 402C728 386 744 418 718 425Q664 443 633 496Z"/>
+</svg>

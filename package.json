@@ -3,13 +3,12 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "dev:next": "next dev",
-    "build:next": "next build",
+    "dev": "next dev",
+    "build": "next build",
     "start": "next start",
-    "preview": "vite preview",
+    "test:api": "node --test tests/api.test.mjs",
     "format": "oxfmt"
   },
   "dependencies": {
@@ -29,11 +28,8 @@
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "@vitejs/plugin-react": "^6.0.0",
     "tailwindcss": "^4.0.0",
-    "@tailwindcss/vite": "^4.0.0",
     "oxfmt": "^0.76.0",
-    "typescript": "^5.7.0",
-    "vite": "^8.1.7"
+    "typescript": "^5.7.0"
   }
 }

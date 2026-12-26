@@ -62,17 +62,15 @@ export function CardPreview({ card }: { card: Card }) {
   </div>
 }
 
-export default function ShareButtons({ card, live }: { card: Card; live: boolean }) {
+export default function ShareButtons({ card }: { card: Card }) {
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const [link, setLink] = useState('')
   const query = cardQuery(card).toString()
   const makeLink = () => new URL(`/${card.kind}?${query}`, window.location.origin).href
   async function getImage() {
-    if (live) {
-      const res = await fetch(`/api/og/${card.kind}?${query}`, { signal: AbortSignal.timeout(10000) }).catch(() => null)
-      if (res?.ok && res.headers.get('content-type')?.includes('image/png')) return res.blob()
-    }
+    const res = await fetch(`/api/og/${card.kind}?${query}`, { signal: AbortSignal.timeout(10000) }).catch(() => null)
+    if (res?.ok && res.headers.get('content-type')?.includes('image/png')) return res.blob()
     return canvasImage(card)
   }
   async function save(share: boolean) {

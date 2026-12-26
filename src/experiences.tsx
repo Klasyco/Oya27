@@ -28,11 +28,11 @@ function SelectField({ label, name, options }: { label: string; name: string; op
   return <label className={field}>{label}<select name={name} className={control}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
 }
 
-function Result({ card, live, fallback }: { card: Card | null; live: boolean; fallback: Card }) {
+function Result({ card, fallback }: { card: Card | null; fallback: Card }) {
   return <section className={surface}>
     <p className="mb-4 text-center text-sm font-semibold text-muted">{card ? 'Your card is ready' : 'Sample card · your preview appears here'}</p>
     <CardPreview card={card ?? fallback} />
-    {card && <ShareButtons key={JSON.stringify(card)} card={card} live={live} />}
+    {card && <ShareButtons key={JSON.stringify(card)} card={card} />}
   </section>
 }
 
@@ -42,7 +42,7 @@ function useSharedCard(kind: Card['kind']) {
   return [card, setCard] as const
 }
 
-export function Wish({ live }: { live: boolean }) {
+export function Wish() {
   const [card, setCard] = useSharedCard('wish')
   const [theme, setTheme] = useState<Card['theme']>('gold')
   const [error, setError] = useState('')
@@ -81,7 +81,7 @@ export function Wish({ live }: { live: boolean }) {
         {error && <p role="alert" className="mt-3 text-sm text-[#ffb2bd]">{error}</p>}
         <button className={`${primary} mt-6`} disabled={busy}><Sparkles size={17} /> {busy ? 'Creating…' : 'Make my wish'}</button>
       </form>
-      <Result live={live} card={card} fallback={{ kind: 'wish', title: 'To Amina', from: 'Tobi', theme, text: wishes.Sweet[0] }} />
+      <Result card={card} fallback={{ kind: 'wish', title: 'To Amina', from: 'Tobi', theme, text: wishes.Sweet[0] }} />
     </div>
   </>
 }
@@ -95,7 +95,7 @@ const questions = [
 ]
 const titles: Record<string, string> = { 'A setback': 'Still Standing', 'A big change': 'Ready for What’s Next', Heartbreak: 'Back on My Feet', School: 'Grade-A Survivor', Work: 'Out of Office, In My Era', 'All of the above': 'Plot Twist Champion' }
 
-export function Wrapped({ live }: { live: boolean }) {
+export function Wrapped() {
   const [card, setCard] = useSharedCard('wrapped')
   const [step, setStep] = useState(0)
   const [answers, setAnswers] = useState(['', '', '', '', ''])
@@ -135,7 +135,7 @@ export function Wrapped({ live }: { live: boolean }) {
           {card && <button type="button" className={secondary} onClick={() => { window.history.replaceState(window.history.state, '', window.location.pathname); setCard(null); setAnswers(['', '', '', '', '']); move(0) }}>Start over</button>}
         </div>
       </form>
-      <Result live={live} card={card} fallback={{ kind: 'wrapped', from: '', title: 'Plot Twist Champion', theme: 'purple', text: 'My 2026 in a word: Growth\nBiggest win: Showing up for myself\nI survived: All of the above\nOn repeat: Essence\n2027 energy: Peace' }} />
+      <Result card={card} fallback={{ kind: 'wrapped', from: '', title: 'Plot Twist Champion', theme: 'purple', text: 'My 2026 in a word: Growth\nBiggest win: Showing up for myself\nI survived: All of the above\nOn repeat: Essence\n2027 energy: Peace' }} />
     </div>
   </>
 }
@@ -300,7 +300,7 @@ export function CommunityMap() {
   </>
 }
 
-export function Dev({ live }: { live: boolean }) {
+export function Dev() {
   const [origin, setOrigin] = useState('https://oya27.vercel.app')
   const [name, setName] = useState('Oya27')
   const [message, setMessage] = useState('')
@@ -322,10 +322,10 @@ export function Dev({ live }: { live: boolean }) {
       <section className={surface}>
         <h2 className="font-display text-2xl font-bold">Widget preview</h2>
         <p className="mt-3 mb-3 text-sm font-semibold text-gold">{sanitizeText(name, 48) || 'Oya27'} · UTC+1</p>
-        <Countdown live={live} />
+        <Countdown />
         <button type="button" className={`${secondary} mt-4`} onClick={() => { setPreview(true); celebrate() }}><Sparkles size={16} /> Test celebration</button>
         {preview && <p className="mt-2 text-sm text-muted" role="status">Celebration tested. Motion is disabled if requested by your device.</p>}
-        {live && <a className="mt-3 flex min-h-11 items-center gap-2 text-sm font-semibold text-gold" href="/api/countdown" target="_blank" rel="noreferrer">View countdown API <ArrowUpRight size={16} /></a>}
+        <a className="mt-3 flex min-h-11 items-center gap-2 text-sm font-semibold text-gold" href="/api/countdown" target="_blank" rel="noreferrer">View countdown API <ArrowUpRight size={16} /></a>
       </section>
     </div>
   </>

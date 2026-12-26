@@ -1,2 +1,2 @@
 import App from '../../src/App'
-export default function Page() { return <App route="/wrapped" live /> }
+export default function Page() { return <App route="/wrapped" /> }

@@ -1,2 +1,2 @@
 import App from '../../src/App'
-export default function Page() { return <App route="/map" live /> }
+export default function Page() { return <App route="/map" /> }

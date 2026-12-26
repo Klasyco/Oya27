@@ -5,7 +5,7 @@ import '../src/index.css'
 export const metadata: Metadata = {
   title: 'Oya27 · New Year Countdown',
   description: 'Count down to 2027, create a New Year wish, and share your year in review.',
-  icons: { icon: '/favicon.png?v=27' },
+  icons: { icon: '/favicon.ico' },
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {

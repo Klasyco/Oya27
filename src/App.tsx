@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { ArrowDown, ArrowRight, ArrowUpRight, CodeXml, Globe2, Menu, Sparkle, Sparkles, X } from 'lucide-react'
 import Countdown from '../components/Countdown'
 import MenuPreview from '../components/MenuPreview'
@@ -15,9 +15,13 @@ const features = [
 const nav = [{ route: '/', nav: 'Home' }, ...features, { route: '/dev', nav: 'Developers' }]
 const width = 'mx-auto w-full max-w-[1328px] px-4 sm:px-8 lg:px-12'
 
-function Brand() {
+function Brand({ navbar = false }: { navbar?: boolean }) {
   return <a href="/" className="inline-flex min-h-11 shrink-0 items-center gap-2.5 font-display text-[23px] font-bold tracking-[-0.07em]" aria-label="Oya27 home">
-    <span className="grid size-9 place-items-center rounded-[10px] border border-[#6e502d] bg-[#2a1d20] text-gold"><Sparkle size={20} fill="currentColor" strokeWidth={1.5} /></span>
+    {navbar ? (
+      <img src="/logo.svg" alt="" width={36} height={36} className="size-9" />
+    ) : (
+      <span className="grid size-9 place-items-center rounded-[10px] border border-[#6e502d] bg-[#2a1d20] text-gold"><Sparkle size={20} fill="currentColor" strokeWidth={1.5} /></span>
+    )}
     <span>Oya<span className="gold-fill bg-clip-text text-transparent">27</span></span>
   </a>
 }
@@ -26,7 +30,7 @@ function Header({ path }: { path: string }) {
   const [open, setOpen] = useState(false)
   return <header className="relative z-10 border-b border-white/10 bg-ink">
     <div className={`${width} flex h-[72px] items-center justify-between gap-5`}>
-      <Brand />
+      <Brand navbar />
       <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
         {nav.map(item => <a key={item.route} href={item.route} aria-current={path === item.route ? 'page' : undefined} className={`inline-flex min-h-11 items-center rounded-lg px-3.5 text-sm font-medium ${path === item.route ? 'bg-[#2b2035] text-gold' : 'text-muted hover:bg-white/5 hover:text-white'}`}>{item.nav}</a>)}
       </nav>
@@ -37,7 +41,7 @@ function Header({ path }: { path: string }) {
   </header>
 }
 
-function Home({ live }: { live: boolean }) {
+function Home() {
   return <main id="main" className={`${width} pt-4 sm:pt-8`}>
     <section aria-labelledby="hero-title" className="relative isolate overflow-hidden rounded-[22px] border border-[#463351] bg-[#1a1027]">
       <div aria-hidden="true" className="absolute inset-0 -z-20 bg-[radial-gradient(ellipse_at_top_right,#51305b,transparent_65%),radial-gradient(ellipse_at_bottom_left,#352344,transparent_70%)]" />
@@ -46,7 +50,7 @@ function Home({ live }: { live: boolean }) {
         <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#755535] bg-[#2b1d27] px-3 py-1.5 text-[12px] font-semibold tracking-[0.16em] text-gold"><Sparkles size={14} /> THE 2027 COUNTDOWN</p>
         <h1 id="hero-title" className="font-poster text-[clamp(2.65rem,10vw,6rem)] leading-none">Oya<span className="gold-fill bg-clip-text text-transparent">27</span><span className="sr-only">: Countdown to 2027</span></h1>
         <p className="mt-4 max-w-[440px] text-[15px] text-[#e0d4e9] sm:text-base leading-[1.55]">Wherever you are, let’s count down to 2027 together.</p>
-        <div className="mt-5 max-w-[472px] sm:mt-6"><Countdown live={live} /></div>
+        <div className="mt-5 max-w-[472px] sm:mt-6"><Countdown /></div>
         <div className="mt-5 flex flex-wrap gap-2 sm:mt-6 sm:gap-2.5">
           <a href="#experiences" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg gold-fill px-2.5 sm:px-4 text-sm font-bold text-[#261806] hover:brightness-110">Take a look <ArrowDown size={15} /></a>
           <a href="/wish" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#6b536c] bg-[#21152b]/90 px-2.5 sm:px-4 text-sm font-semibold text-[#f8edff] hover:bg-[#352441]">Send a wish <ArrowRight size={15} /></a>
@@ -76,16 +80,12 @@ function Home({ live }: { live: boolean }) {
   </main>
 }
 
-export default function App({ route, live = false }: { route?: string; live?: boolean } = {}) {
-  const [path, setPath] = useState(route ?? '/')
-  useEffect(() => {
-    if (!route) setPath(window.location.pathname.replace(/\/$/, '') || '/')
-  }, [route])
-  const view = path === '/wish' ? <Wish live={live} /> : path === '/wrapped' ? <Wrapped live={live} /> : path === '/map' ? <CommunityMap /> : path === '/wall' ? <Wall /> : path === '/dev' ? <Dev live={live} /> : null
+export default function App({ route: path }: { route: string }) {
+  const view = path === '/wish' ? <Wish /> : path === '/wrapped' ? <Wrapped /> : path === '/map' ? <CommunityMap /> : path === '/wall' ? <Wall /> : path === '/dev' ? <Dev /> : null
   return <div className="flex min-h-screen flex-col">
     <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-gold focus:p-3 focus:text-ink">Skip to content</a>
     <Header path={path} />
-    {view ? <main id="main" className={`${width} flex-1 pt-8 pb-12 sm:pt-12`}>{view}</main> : <Home live={live} />}
+    {view ? <main id="main" className={`${width} flex-1 pt-8 pb-12 sm:pt-12`}>{view}</main> : <Home />}
     <footer className="mt-auto border-t border-white/10 bg-ink"><div className={`${width} flex flex-wrap items-center justify-between gap-2 py-4`}><Brand /><p className="text-sm leading-[1.55] text-muted">See you in 2027.</p><a href="/dev" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-gold">Developer tools <ArrowUpRight size={15} /></a></div></footer>
   </div>
 }
