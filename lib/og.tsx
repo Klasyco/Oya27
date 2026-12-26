@@ -28,7 +28,10 @@ export async function png(content: ReactElement, height: 1350 | 1920) {
   const fonts = await fontRequest
   return new ImageResponse(content, {
     width: 1080, height, fonts,
-    headers: { 'Cache-Control': 'private, max-age=3600, no-transform' },
+    headers: {
+      'Content-Type': 'image/png',
+      'Cache-Control': 'public, max-age=3600, s-maxage=3600, no-transform',
+    },
   })
 }
 
