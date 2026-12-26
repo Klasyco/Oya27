@@ -6,7 +6,7 @@ import { celebrate } from '../components/Fireworks'
 import ShareButtons, { CardPreview } from '../components/ShareButtons'
 import { wrappedText, wrappedTitle, palettes, parseCard, type Card } from '../lib/cards'
 import { sanitizeText } from '../lib/sanitize'
-import { closings, localWish, wishes, spotTypes, categories, samplePosts, type Post, type Category, type SpotType } from '../lib/demo'
+import { closings, localWish, wishes, categories, samplePosts, type Post, type Category } from '../lib/demo'
 
 const surface = 'min-w-0 rounded-2xl border border-[#3d2e4c] bg-panel p-4 sm:p-6'
 const control = 'mt-1.5 min-h-11 w-full rounded-lg border border-[#574568] bg-[#110d19] px-3 py-2 text-sm text-white placeholder:text-[#b1a3bd]'
@@ -176,24 +176,6 @@ function readWallPosts(): Post[] {
   }
 }
 
-function readSuggestions() {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem('oya27-suggestions') ?? 'null')
-    if (!Array.isArray(value)) return []
-    return value.slice(0, 50).flatMap((entry) => {
-      if (typeof entry !== 'object' || entry === null) return []
-      const suggestion = entry as Record<string, unknown>
-      if (typeof suggestion.name !== 'string' || typeof suggestion.area !== 'string' || typeof suggestion.type !== 'string' || typeof suggestion.time !== 'string') return []
-      if (!(spotTypes as readonly string[]).includes(suggestion.type) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(suggestion.time)) return []
-      const name = sanitizeText(suggestion.name, 70)
-      const area = sanitizeText(suggestion.area, 50)
-      return name && area ? [{ name, area, type: suggestion.type as SpotType, time: suggestion.time }] : []
-    })
-  } catch {
-    return []
-  }
-}
-
 function writeLocal(key: string, value: unknown) { localStorage.setItem(`oya27-${key}`, JSON.stringify(value)) }
 
 export function Wall() {
@@ -247,72 +229,193 @@ export function Wall() {
   </>
 }
 
-function MapCanvas() {
+const spotColors = { church: '#a78bfa', club: '#f472b6', fireworks: '#fbbf24', other: '#34d399' }
+type Spot = {
+  id: string | number
+  name: string
+  type: keyof typeof spotColors
+  area: string | null
+  lat: number
+  lng: number
+  start_time: string | null
+  rsvp_count: number | null
+}
+type Coordinates = { lat: string; lng: string }
+
+function MapCanvas({ spots, coords, onPick }: {
+  spots: Spot[] | null
+  coords: Coordinates
+  onPick: (value: Coordinates) => void
+}) {
   const node = useRef<HTMLDivElement>(null)
-  const map = useRef<LeafletMap | null>(null)
+  const [map, setMap] = useState<{ instance: LeafletMap; L: typeof import('leaflet') } | null>(null)
   const [tilesFailed, setTilesFailed] = useState(false)
   useEffect(() => {
     let alive = true
+    let instance: LeafletMap | undefined
     void import('leaflet').then(L => {
       if (!alive || !node.current) return
-      const instance = L.map(node.current, { scrollWheelZoom: false }).setView([9.0820, 8.6753], 6)
-      map.current = instance
+      instance = L.map(node.current, { scrollWheelZoom: false }).setView([9.0820, 8.6753], 6)
+      instance.on('click', event => {
+        const { lat, lng } = event.latlng.wrap()
+        onPick({ lat: lat.toFixed(6), lng: lng.toFixed(6) })
+      })
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom: 19 }).on('tileerror', () => { if (alive) setTilesFailed(true) }).addTo(instance)
+      setMap({ instance, L })
     }).catch(() => { if (alive) setTilesFailed(true) })
-    return () => { alive = false; map.current?.remove(); map.current = null }
-  }, [])
+    return () => { alive = false; instance?.remove() }
+  }, [onPick])
+
+  useEffect(() => {
+    if (!map || !spots) return
+    const { instance, L } = map
+    const pins = L.layerGroup().addTo(instance)
+    for (const spot of spots) {
+      const label = document.createElement('span')
+      label.textContent = [spot.name, spot.area, spot.start_time].filter(Boolean).join(' · ')
+      const pin = document.createElement('div')
+      pin.style.cssText = 'width:22px;height:22px;border:2px solid white;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px #0008'
+      pin.style.backgroundColor = spotColors[spot.type]
+      const icon = L.divIcon({ html: pin, className: '', iconSize: [22, 22], iconAnchor: [11, 26], popupAnchor: [0, -26] })
+      L.marker([spot.lat, spot.lng], { icon, title: spot.name }).bindPopup(label).addTo(pins)
+    }
+    return () => { pins.remove() }
+  }, [map, spots])
+
+  useEffect(() => {
+    if (!map || !coords.lat || !coords.lng) return
+    const lat = Number(coords.lat), lng = Number(coords.lng)
+    if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return
+    const marker = map.L.circleMarker([lat, lng], { color: 'white', fillColor: '#171020', fillOpacity: 1, radius: 8, interactive: false }).addTo(map.instance)
+    return () => { marker.remove() }
+  }, [map, coords])
+
   return <div>
     <div ref={node} aria-label="Map of Nigeria and West Africa" className="isolate h-[340px] overflow-hidden rounded-xl border border-[#52405d] !bg-[#241c35] sm:h-[440px] [&_.leaflet-tile-pane]:brightness-[.79] [&_.leaflet-tile-pane]:saturate-[.68]" />
     {tilesFailed && <p role="status" className="mt-2 text-sm text-gold">Map tiles couldn’t load. Please try again later.</p>}
   </div>
 }
 
+function SpotRow({ spot }: { spot: Spot }) {
+  const [count, setCount] = useState(spot.rsvp_count ?? 0)
+  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle')
+  const [error, setError] = useState('')
+  async function rsvp() {
+    setState('busy')
+    setError('')
+    try {
+      const response = await fetch('/api/spots/rsvp', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: spot.id }),
+      })
+      const data = await response.json()
+      if (!response.ok || !data.ok || typeof data.rsvp_count !== 'number') {
+        setError(data.error || 'Couldn’t save your RSVP. Please try again.')
+        setState('idle')
+        return
+      }
+      setCount(data.rsvp_count)
+      setState('done')
+    } catch {
+      setError('Couldn’t save your RSVP. Please try again.')
+      setState('idle')
+    }
+  }
+  return <li className="space-y-2 py-4 wrap-anywhere">
+    <div className="flex items-center gap-2 text-sm capitalize text-muted">
+      <span className="size-3 rounded-full" style={{ backgroundColor: spotColors[spot.type] }} />{spot.type}
+    </div>
+    <h3 className="font-display text-lg font-bold">{spot.name}</h3>
+    <p className="text-sm text-muted">{spot.area || 'Area to be confirmed'} · {spot.start_time || 'Time to be confirmed'}</p>
+    <p aria-live="polite" className="text-sm">{count} going</p>
+    <div className="flex flex-wrap gap-2">
+      <button className={primary} disabled={state !== 'idle'} onClick={rsvp}>{state === 'done' ? 'Going' : state === 'busy' ? 'Saving…' : 'RSVP'}</button>
+      <a className={secondary} href={`https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lng}`} target="_blank" rel="noopener noreferrer">Get Directions</a>
+    </div>
+    {error && <p role="alert" className="text-sm text-[#ffb2bd]">{error}</p>}
+  </li>
+}
+
 export function CommunityMap() {
+  const [spots, setSpots] = useState<Spot[] | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [coords, setCoords] = useState<Coordinates>({ lat: '', lng: '' })
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
-  function submit(event: FormEvent<HTMLFormElement>) {
+
+  useEffect(() => {
+    if (loadFailed) return
+    const controller = new AbortController()
+    async function loadSpots() {
+      try {
+        const response = await fetch('/api/spots', { cache: 'no-store', signal: controller.signal })
+        if (!response.ok) throw new Error('Spots unavailable')
+        const data = await response.json()
+        if (!Array.isArray(data)) throw new Error('Invalid spots response')
+        setSpots(data)
+      } catch {
+        if (!controller.signal.aborted) setLoadFailed(true)
+      }
+    }
+    void loadSpots()
+    return () => controller.abort()
+  }, [loadFailed])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
     const values = Object.fromEntries(new FormData(form))
     setStatus(''); setError('')
     const name = sanitizeText(String(values.name ?? ''), 70)
     const area = sanitizeText(String(values.area ?? ''), 50)
-    const type = String(values.type ?? '')
-    const time = String(values.time ?? '')
     if (!name || !area) { setError('Enter a location name and place.'); return }
-    if (!(spotTypes as readonly string[]).includes(type)) { setError('Choose a valid location type.'); return }
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) { setError('Enter a valid local start time.'); return }
     setBusy(true)
-    requestAnimationFrame(() => {
-      try {
-        const suggestion = { name, area, type: type as SpotType, time }
-        writeLocal('suggestions', [suggestion, ...readSuggestions()].slice(0, 50))
-        form.reset()
-        setStatus('Draft saved in this browser.')
+    try {
+      const response = await fetch('/api/spots', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, area, type: values.type, lat: Number(coords.lat), lng: Number(coords.lng), start_time: values.time }),
+      })
+      const data = await response.json()
+      if (!response.ok || !data.ok) {
+        setError(data.error || 'Couldn’t submit this place. Please try again.')
+        return
       }
-      catch { setError('Couldn’t save this suggestion in your browser.') }
-      finally { setBusy(false) }
-    })
+      form.reset()
+      setCoords({ lat: '', lng: '' })
+      setStatus("Submitted! We'll review it shortly.")
+    } catch {
+      setError('Couldn’t submit this place. Please try again.')
+    } finally {
+      setBusy(false)
+    }
   }
   return <>
     <Heading eyebrow="NEW YEAR’S EVE" title="Crossover Map" description="Where are you heading on New Year's Eve? Check the map and save the details here." icon={<MapPin size={17} />} />
     <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
-      <MapCanvas />
-      <section className={`${surface} flex min-h-[220px] flex-col justify-center`}>
+      <MapCanvas spots={spots} coords={coords} onPick={setCoords} />
+      <section className={`${surface} min-h-[220px] lg:max-h-[440px] lg:overflow-y-auto`}>
         <h2 className="font-display text-xl font-bold">Places to go</h2>
-        <p className="mt-2 text-sm leading-[1.55] text-muted">No events are listed yet. You can still look around the map.</p>
+        {loadFailed ? <div role="alert" className="mt-2 text-sm">
+          Couldn’t load places. <button className="text-gold underline" onClick={() => setLoadFailed(false)}>Try again</button>
+        </div> : !spots ? <p role="status" className="mt-2 text-sm text-muted">Loading places…</p>
+          : spots.length === 0 ? <p className="mt-2 text-sm text-muted">No events are listed yet. You can still look around the map.</p>
+          : <ul className="divide-y divide-white/10">{spots.map(spot => <SpotRow key={spot.id} spot={spot} />)}</ul>}
       </section>
     </div>
     <form onSubmit={submit} className={`${surface} mt-5`}>
-      <h2 className="font-display text-2xl font-bold">Save a place</h2><p className="mt-1 text-sm text-muted">Only this browser keeps your draft. It won’t appear on the map.</p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <h2 className="font-display text-2xl font-bold">Submit a place</h2>
+      <p className="mt-1 text-sm text-muted">Zoom in and tap the map to set the coordinates, or enter them below. We review each place before it appears on the map.</p>
+      <fieldset disabled={busy} className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className={field}>Event or location name<input className={control} required name="name" maxLength={70} /></label>
         <label className={field}>Place or city<input className={control} required name="area" maxLength={50} /></label>
-        <SelectField label="Type" name="type" options={spotTypes} />
+        <label className={field}>Type<select className={control} name="type">
+          {Object.keys(spotColors).map(type => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}
+        </select></label>
         <label className={field}>Local start time<input className={control} type="time" required name="time" /></label>
-      </div>
-      <button disabled={busy} className={`${primary} mt-4`}>{busy ? 'Saving…' : 'Save draft'}</button>
+        <label className={field}>Latitude<input className={control} type="number" step="any" min="-90" max="90" required name="lat" value={coords.lat} onChange={e => setCoords({ ...coords, lat: e.target.value })} /></label>
+        <label className={field}>Longitude<input className={control} type="number" step="any" min="-180" max="180" required name="lng" value={coords.lng} onChange={e => setCoords({ ...coords, lng: e.target.value })} /></label>
+      </fieldset>
+      <button disabled={busy} className={`${primary} mt-4`}>{busy ? 'Submitting…' : 'Submit for review'}</button>
       {error && <p role="alert" className="mt-3 text-sm text-[#ffb2bd]">{error}</p>}
       {status && <p role="status" className="mt-3 text-sm text-gold">{status}</p>}
     </form>
