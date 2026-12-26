@@ -29,6 +29,12 @@ export const wishes: Record<string, string[]> = {
   ],
 }
 
+export function localWish(tone: string, relationship: string, previous: string) {
+  const options = wishes[tone].map(message => message + ' ' + closings[relationship])
+  const choices = options.filter(message => message !== previous)
+  return choices[Math.floor(Math.random() * choices.length)] ?? options[0]
+}
+
 export type SpotType = 'Church' | 'Fireworks' | 'Party' | 'Other'
 export const spotTypes: SpotType[] = ['Church', 'Fireworks', 'Party', 'Other']
 

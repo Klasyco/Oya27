@@ -6,7 +6,7 @@ import { celebrate } from '../components/Fireworks'
 import ShareButtons, { CardPreview } from '../components/ShareButtons'
 import { wrappedText, wrappedTitle, palettes, parseCard, type Card } from '../lib/cards'
 import { sanitizeText } from '../lib/sanitize'
-import { closings, wishes, spotTypes, categories, samplePosts, type Post, type Category, type SpotType } from '../lib/demo'
+import { closings, localWish, wishes, spotTypes, categories, samplePosts, type Post, type Category, type SpotType } from '../lib/demo'
 
 const surface = 'min-w-0 rounded-2xl border border-[#3d2e4c] bg-panel p-4 sm:p-6'
 const control = 'mt-1.5 min-h-11 w-full rounded-lg border border-[#574568] bg-[#110d19] px-3 py-2 text-sm text-white placeholder:text-[#b1a3bd]'
@@ -42,26 +42,47 @@ function useSharedCard(kind: Card['kind']) {
   return [card, setCard] as const
 }
 
+async function requestGeneration(route: 'wish-text' | 'wrapped-title', input: Record<string, string>) {
+  try {
+    const response = await fetch('/api/' + route, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(11000),
+    })
+    if (!response.ok) return null
+    const data = await response.json()
+    const value = route === 'wish-text' ? data.text : data.title
+    return typeof value === 'string' && value.trim() ? value : null
+  } catch {
+    return null
+  }
+}
+
 export function Wish() {
   const [card, setCard] = useSharedCard('wish')
   const [theme, setTheme] = useState<Card['theme']>('gold')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const lastWish = useRef('')
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     const form = new FormData(event.currentTarget)
     const from = sanitizeText(String(form.get('from') ?? ''), 36)
     const to = sanitizeText(String(form.get('to') ?? ''), 36)
     if (!from || !to) { setError('Enter both names to make your wish.'); return }
     setError('')
     setBusy(true)
-    const options = wishes[String(form.get('tone'))] ?? wishes.Sweet
-    const available = options.filter(option => option !== lastWish.current)
-    const text = available[Math.floor(Math.random() * available.length)]
-    lastWish.current = text
+    const tone = String(form.get('tone'))
     const relationship = String(form.get('relationship'))
-    window.requestAnimationFrame(() => { setCard({ kind: 'wish', from, title: `To ${to}`, text: `${text} ${closings[relationship] ?? ''}`, theme }); setBusy(false); celebrate() })
+    const previous = lastWish.current
+    const text = await requestGeneration('wish-text', { tone, relationship, previous })
+      ?? localWish(tone, relationship, previous)
+    lastWish.current = text
+    setCard({ kind: 'wish', from, title: `To ${to}`, text, theme })
+    setBusy(false)
+    celebrate()
   }
   return <>
     <Heading eyebrow="NEW YEAR CARDS" title="Wish" description="Who made your year? Put their name on a card and send it to them." icon={<Gift size={17} />} />
@@ -106,17 +127,17 @@ export function Wrapped() {
     setAnswers(a => a.map((old, index) => index === step ? value : old))
   }
   function move(index: number) { setError(''); setStep(index); requestAnimationFrame(() => focus.current?.focus()) }
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     if (!sanitizeText(answers[step], step === 0 ? 25 : 75)) { setError('Add an answer to continue.'); return }
     if (step < questions.length - 1) { move(step + 1); return }
     setBusy(true)
     const [word, win, survived, song, energy] = answers.map((answer, index) => sanitizeText(answer, index === 0 ? 25 : 75))
-    window.requestAnimationFrame(() => {
-      setCard({ kind: 'wrapped', from: '', title: wrappedTitle(survived), theme: 'purple', text: wrappedText([word, win, survived, song, energy]) })
-      setBusy(false)
-      celebrate()
-    })
+    const title = await requestGeneration('wrapped-title', { survived, energy }) ?? wrappedTitle(survived)
+    setCard({ kind: 'wrapped', from: '', title, theme: 'purple', text: wrappedText([word, win, survived, song, energy]) })
+    setBusy(false)
+    celebrate()
   }
   return <>
     <Heading eyebrow="YOUR 2026" title="Wrapped" description="Five quick questions about your year. Then you’ll have a story you can share." icon={<Sparkles size={17} />} />
