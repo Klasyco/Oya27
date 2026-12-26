@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowDown, ArrowRight, ArrowUpRight, CodeXml, Globe2, Menu, Sparkle, Sparkles, X } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUpRight, CodeXml, Globe2, Menu, Sparkles, X } from 'lucide-react'
 import Countdown from '../components/Countdown'
 import MenuPreview from '../components/MenuPreview'
 import { CommunityMap, Dev, Wall, Wish, Wrapped } from './experiences'
@@ -15,13 +15,9 @@ const features = [
 const nav = [{ route: '/', nav: 'Home' }, ...features, { route: '/dev', nav: 'Developers' }]
 const width = 'mx-auto w-full max-w-[1328px] px-4 sm:px-8 lg:px-12'
 
-function Brand({ navbar = false }: { navbar?: boolean }) {
+function Brand() {
   return <a href="/" className="inline-flex min-h-11 shrink-0 items-center gap-2.5 font-display text-[23px] font-bold tracking-[-0.07em]" aria-label="Oya27 home">
-    {navbar ? (
-      <img src="/logo.svg" alt="" width={36} height={36} className="size-9" />
-    ) : (
-      <span className="grid size-9 place-items-center rounded-[10px] border border-[#6e502d] bg-[#2a1d20] text-gold"><Sparkle size={20} fill="currentColor" strokeWidth={1.5} /></span>
-    )}
+    <img src="/logo.svg" alt="" width={36} height={36} className="size-9" />
     <span>Oya<span className="gold-fill bg-clip-text text-transparent">27</span></span>
   </a>
 }
@@ -30,7 +26,7 @@ function Header({ path }: { path: string }) {
   const [open, setOpen] = useState(false)
   return <header className="relative z-10 border-b border-white/10 bg-ink">
     <div className={`${width} flex h-[72px] items-center justify-between gap-5`}>
-      <Brand navbar />
+      <Brand />
       <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
         {nav.map(item => <a key={item.route} href={item.route} aria-current={path === item.route ? 'page' : undefined} className={`inline-flex min-h-11 items-center rounded-lg px-3.5 text-sm font-medium ${path === item.route ? 'bg-[#2b2035] text-gold' : 'text-muted hover:bg-white/5 hover:text-white'}`}>{item.nav}</a>)}
       </nav>

@@ -7,7 +7,18 @@ const origin = process.env.OYA_TEST_URL || 'http://localhost:3000'
 const site = 'https://oya27.vercel.app'
 const preview = site + '/api/og/wish?from=Oya27&to=You&text=Count%20down%20to%202027%20together!&template=gold'
 
-for (const path of ['/', '/wish', '/wrapped']) {
+const wishPreview = site + '/api/og/wish?from=Oya27&to=You&text=Happy%20New%20Year%202027&template=gold'
+const wrappedPreview = site + '/api/og/wrapped?title=My%202026%20Wrapped&word=Omo&win=Biggest%20win&survived=All%20of%20the%20above&song=My%20song&energy=Money'
+const id = Buffer.from(['r1', 'Growth', 'My first flat', 'Work', 'Essence', 'Peace'].join('\0')).toString('base64url')
+const sharedImage = site + '/api/og/wrapped?id=' + id
+
+for (const [path, image, height, alt, canonical = path] of [
+  ['/', preview, 1350, 'Oya27 New Year 2027'],
+  ['/wish', wishPreview, 1350, 'Happy New Year 2027 from Oya27'],
+  ['/wrapped', wrappedPreview, 1920, 'My 2026 Wrapped'],
+  ['/wrapped?title=Out+of+Office%2C+In+My+Era&id=' + id, sharedImage, 1920, 'Out of Office, In My Era', '/wrapped?id=' + id],
+  ['/wrapped?id=invalid', wrappedPreview, 1920, 'My 2026 Wrapped', '/wrapped'],
+]) {
   test(`${path} serves social metadata before JavaScript runs`, async () => {
     const response = await fetch(new URL(path, origin), { headers: { 'User-Agent': 'WhatsApp/2.23.20.0' } })
     assert.equal(response.status, 200)
@@ -18,12 +29,12 @@ for (const path of ['/', '/wish', '/wrapped']) {
       const value = tag.match(/content="([^"]+)"/)?.[1]?.replaceAll('&amp;', '&')
       if (key) tags.set(key, value)
     }
-    assert.equal(new URL(tags.get('og:url')).href, site + path)
-    assert.equal(tags.get('og:image'), preview)
+    assert.equal(new URL(tags.get('og:url')).href, site + canonical)
+    assert.equal(tags.get('og:image'), image)
     assert.equal(tags.get('og:image:width'), '1080')
-    assert.equal(tags.get('og:image:height'), '1350')
-    assert.equal(tags.get('og:image:alt'), 'Oya27 New Year 2027')
-    assert.equal(tags.get('twitter:image'), preview)
+    assert.equal(tags.get('og:image:height'), String(height))
+    assert.equal(tags.get('og:image:alt'), alt)
+    assert.equal(tags.get('twitter:image'), image)
     assert.equal(tags.get('twitter:card'), 'summary_large_image')
     for (const field of ['title', 'description']) {
       assert.ok(tags.get('og:' + field))
@@ -31,6 +42,19 @@ for (const path of ['/', '/wish', '/wrapped']) {
     }
   })
 }
+
+test('a Wrapped ID renders the same PNG as the original title and answers', async () => {
+  const params = new URLSearchParams({
+    title: 'Out of Office, In My Era', word: 'Growth', win: 'My first flat',
+    survived: 'Work', song: 'Essence', energy: 'Peace',
+  })
+  const [shared, original] = await Promise.all([new URL(sharedImage).search, '?' + params].map(async query => {
+    const response = await fetch(new URL('/api/og/wrapped' + query, origin))
+    assert.equal(response.status, 200)
+    return Buffer.from(await response.arrayBuffer())
+  }))
+  assert.ok(shared.equals(original))
+})
 
 test('countdown reports seconds until midnight in UTC+1', async () => {
   const response = await fetch(new URL('/api/countdown', origin))

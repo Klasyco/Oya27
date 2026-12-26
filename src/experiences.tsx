@@ -4,7 +4,7 @@ import type { Map as LeafletMap } from 'leaflet'
 import Countdown from '../components/Countdown'
 import { celebrate } from '../components/Fireworks'
 import ShareButtons, { CardPreview } from '../components/ShareButtons'
-import { wrappedText, palettes, parseCard, type Card } from '../lib/cards'
+import { wrappedText, wrappedTitle, palettes, parseCard, type Card } from '../lib/cards'
 import { sanitizeText } from '../lib/sanitize'
 import { closings, wishes, spotTypes, categories, samplePosts, type Post, type Category, type SpotType } from '../lib/demo'
 
@@ -92,7 +92,6 @@ const questions = [
   { prompt: 'What song was on repeat?', placeholder: 'e.g. a song you loved' },
   { prompt: 'What’s your 2027 energy?', options: ['Rest', 'Focus', 'Money', 'Peace', 'Confidence'] },
 ]
-const titles: Record<string, string> = { 'A setback': 'Still Standing', 'A big change': 'Ready for What’s Next', Heartbreak: 'Back on My Feet', School: 'Grade-A Survivor', Work: 'Out of Office, In My Era', 'All of the above': 'Plot Twist Champion' }
 
 export function Wrapped() {
   const [card, setCard] = useSharedCard('wrapped')
@@ -114,7 +113,7 @@ export function Wrapped() {
     setBusy(true)
     const [word, win, survived, song, energy] = answers.map((answer, index) => sanitizeText(answer, index === 0 ? 25 : 75))
     window.requestAnimationFrame(() => {
-      setCard({ kind: 'wrapped', from: '', title: titles[survived] ?? 'Ready for What’s Next', theme: 'purple', text: wrappedText([word, win, survived, song, energy]) })
+      setCard({ kind: 'wrapped', from: '', title: wrappedTitle(survived), theme: 'purple', text: wrappedText([word, win, survived, song, energy]) })
       setBusy(false)
       celebrate()
     })

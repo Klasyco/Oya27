@@ -1,5 +1,6 @@
 import { clean, Lines, png, Watermark } from '../../../../lib/og'
 import { enforceRateLimit } from '../../../../lib/rate-limit'
+import { parseCard } from '../../../../lib/cards'
 
 export const runtime = 'edge'
 
@@ -42,9 +43,10 @@ export async function GET(request: Request) {
   const limited = enforceRateLimit(request, 'og:wrapped', 10, 60_000)
   if (limited) return limited
   const params = new URL(request.url).searchParams
-  const title = clean(params.get('title'), 84)
+  const shared = params.has('id') ? parseCard('wrapped', params) : null
+  const title = clean(shared?.title ?? params.get('title'), 84)
   // Existing shared stories store five labeled lines in a single text field.
-  const legacy = params.get('text')?.trim().split(/\r?\n/)
+  const legacy = (shared?.text ?? params.get('text'))?.trim().split(/\r?\n/)
   const answers = fields.map(([key, label], index) => ({
     key,
     label,
