@@ -7,7 +7,7 @@
   const style = document.createElement('style')
   style.textContent = `
     :host { display:block; max-width:420px; }
-    section { position:relative; overflow:hidden; background:linear-gradient(120deg,#21162c,#382355);
+    section { position:relative; overflow:hidden; background:#070510;
       color:#ffe2a1; border:1px solid #76598b; border-radius:14px; padding:16px;
       text-align:center; font:600 14px/1.4 system-ui,sans-serif; }
     output { color:#fff3d4; display:block; font-size:clamp(20px,5vw,36px); font-weight:700; font-variant-numeric:tabular-nums; }

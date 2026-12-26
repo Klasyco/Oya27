@@ -9,7 +9,7 @@ A mobile-first New Year countdown and community prototype for 2027. All six rout
 
 The clock targets midnight on January 1 at UTC+1 (`2027-01-01T00:00:00+01:00`). The embed script is available from `/widget.js`.
 
-This draft runs without credentials. The community map starts with no locations and is centered on West Africa. Wall posts are labeled sample content. RSVPs, wall posts, and location suggestions are saved only in the current browser; no submission is published across devices or sent for moderation. Wishes and Wrapped titles use local text.
+This draft runs without credentials. The community map starts with no locations and is centered on Lagos. Wall posts are labeled sample content. RSVPs, wall posts, and location suggestions are saved only in the current browser; no submission is published across devices or sent for moderation. Wishes and Wrapped titles use local text.
 
 Create `.env.local` in the project root for local credentials. It is ignored by Git. Supabase URL and publishable/anon key are public client configuration, not secrets; configure and test Supabase RLS before enabling shared data. `GEMINI_API_KEY` is server-only and Gemini is not connected in this draft. Never put server-only keys in `NEXT_PUBLIC_*` variables.
 

@@ -51,7 +51,7 @@ async function canvasImage(card: Card) {
 
 export function CardPreview({ card }: { card: Card }) {
   const palette = palettes[card.theme]
-  return <div className={`relative mx-auto grid w-full max-w-[340px] place-items-center rounded-2xl border p-3 shadow-xl ${card.kind === 'wish' ? 'min-h-[370px]' : 'min-h-[460px]'}`} style={{ background: `radial-gradient(ellipse at top, ${palette.ink}, ${palette.paper} 75%)`, borderColor: `${palette.accent}66`, color: palette.accent }}>
+  return <div className={`relative mx-auto grid w-full max-w-[340px] place-items-center rounded-2xl border p-3 shadow-xl ${card.kind === 'wish' ? 'min-h-[370px]' : 'min-h-[460px]'}`} style={{ background: palette.paper, borderColor: `${palette.accent}66`, color: palette.accent }}>
     <div className="flex h-full w-full flex-col items-center justify-center rounded-xl border px-4 py-5 text-center" style={{ borderColor: `${palette.accent}50` }}>
       <Sparkles aria-hidden="true" size={24} />
       <p className="mt-2 text-[12px] font-bold tracking-[0.17em]">OYA27 · {cardLabel(card.kind)}</p>

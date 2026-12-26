@@ -10,17 +10,17 @@ import { wishes, spotTypes, categories, samplePosts, type Post, type Category, t
 
 const surface = 'min-w-0 rounded-2xl border border-[#3d2e4c] bg-panel p-4 sm:p-6'
 const control = 'mt-1.5 min-h-11 w-full rounded-lg border border-[#574568] bg-[#110d19] px-3 py-2 text-sm text-white placeholder:text-[#b1a3bd]'
-const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gold px-4 text-sm font-bold text-[#261806] hover:bg-[#ffe2a4] disabled:opacity-65'
+const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg gold-fill px-4 text-sm font-bold text-[#261806] hover:brightness-110 disabled:opacity-65'
 const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#5f4a71] bg-[#22192d] px-4 text-sm font-semibold text-white hover:bg-[#392647]'
 const pair = 'grid items-start gap-5 lg:grid-cols-2'
 const field = 'block min-w-0 text-sm font-semibold text-[#f1e5f8]'
 
 function Heading({ eyebrow, title, description, icon }: { eyebrow: string; title: string; description: string; icon: ReactNode }) {
-  return <div className="relative isolate mb-6 overflow-hidden rounded-[22px] border border-[#493358] bg-[radial-gradient(ellipse_at_top_right,#492663,transparent_60%),linear-gradient(120deg,#23172d,#17101f)] p-5 sm:p-8">
+  return <div className="relative isolate mb-6 overflow-hidden rounded-[22px] border border-[#493358] bg-ink p-5 sm:p-8">
     <a href="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted hover:text-gold"><ArrowLeft size={16} /> Back to countdown</a>
     <div className="mt-2 flex items-center gap-2 text-[12px] font-bold tracking-[0.19em] text-gold">{icon} {eyebrow}</div>
     <h1 className="mt-2 font-display text-[clamp(2.5rem,7vw,4.4rem)] leading-none font-bold tracking-[-0.065em]">{title}</h1>
-    <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#e1d1ec] sm:text-base">{description}</p>
+    <p className="mt-3 max-w-2xl text-sm leading-[1.55] text-[#e1d1ec] sm:text-base">{description}</p>
   </div>
 }
 
@@ -29,7 +29,7 @@ function SelectField({ label, name, options }: { label: string; name: string; op
 }
 
 function Result({ card, live, fallback }: { card: Card | null; live: boolean; fallback: Card }) {
-  return <section className={`${surface} bg-[radial-gradient(ellipse_at_top,#2c1c41,transparent_70%),linear-gradient(#17121f,#17121f)]`}>
+  return <section className={surface}>
     <p className="mb-4 text-center text-sm font-semibold text-muted">{card ? 'Your card is ready' : 'Sample card · your preview appears here'}</p>
     <CardPreview card={card ?? fallback} />
     {card && <ShareButtons key={JSON.stringify(card)} card={card} live={live} />}
@@ -65,7 +65,7 @@ export function Wish({ live }: { live: boolean }) {
     window.requestAnimationFrame(() => { setCard({ kind: 'wish', from, title: `To ${to}`, text: `${text} ${closings[relationship] ?? ''}`, theme }); setBusy(false); celebrate() })
   }
   return <>
-    <Heading eyebrow="A LITTLE MIDNIGHT MAGIC" title="Wish Generator" description="Make a personalized New Year card for someone who made your 2026 a little brighter." icon={<Gift size={17} />} />
+    <Heading eyebrow="NEW YEAR CARDS" title="Wish" description="Who made your year? Put their name on a card and send it to them." icon={<Gift size={17} />} />
     <div className={pair}>
       <form className={surface} onSubmit={submit}>
         <h2 className="mb-4 font-display text-2xl font-bold">Make it personal.</h2>
@@ -79,7 +79,7 @@ export function Wish({ live }: { live: boolean }) {
           {(Object.keys(palettes) as Card['theme'][]).map(key => <button key={key} type="button" aria-pressed={theme === key} onClick={() => setTheme(key)} className={`${secondary} ${theme === key ? 'ring-2 ring-gold' : ''}`}><span className="size-2.5 rounded-full" style={{ background: palettes[key].accent }} /> {palettes[key].label}</button>)}
         </div></fieldset>
         {error && <p role="alert" className="mt-3 text-sm text-[#ffb2bd]">{error}</p>}
-        <button className={`${primary} mt-6`} disabled={busy}><Sparkles size={17} /> {busy ? 'Creating…' : 'Generate my wish'}</button>
+        <button className={`${primary} mt-6`} disabled={busy}><Sparkles size={17} /> {busy ? 'Creating…' : 'Make my wish'}</button>
       </form>
       <Result live={live} card={card} fallback={{ kind: 'wish', title: 'To Amina', from: 'Tobi', theme, text: wishes.Sweet[0] }} />
     </div>
@@ -121,7 +121,7 @@ export function Wrapped({ live }: { live: boolean }) {
     })
   }
   return <>
-    <Heading eyebrow="YOUR YEAR, YOUR STORY" title="2026 Wrapped" description="Five questions turn your wins, plot twists, and soundtrack into a shareable story." icon={<Sparkles size={17} />} />
+    <Heading eyebrow="YOUR 2026" title="Wrapped" description="Five quick questions about your year. Then you’ll have a story you can share." icon={<Sparkles size={17} />} />
     <div className={pair}>
       <form className={surface} onSubmit={submit}>
         <label htmlFor="wrapped-progress" className="text-sm font-semibold text-gold">Question {step + 1} of {questions.length}</label>
@@ -207,10 +207,10 @@ export function Wall() {
   const visible = [...posts, ...samplePosts].filter(post => filter === 'All' || filter === post.category)
   const colors = { Confess: '#f4aac9', Forgive: '#d7afff', Drop: '#f5cb73' }
   return <>
-    <Heading eyebrow="THE ANONYMOUS WALL" title="Leave it in 2026." description="Say the thing. Forgive the thing. Drop the thing. Start the new year a little lighter." icon={<MessageCircle size={17} />} />
+    <Heading eyebrow="LEAVE IT IN 2026" title="The Wall" description="What do you want to get off your chest before midnight?" icon={<MessageCircle size={17} />} />
     <form onSubmit={submit} className={surface}>
       <label className={field}>What are you leaving behind?<textarea className={`${control} block min-h-24 resize-y`} value={text} maxLength={240} onChange={event => setText(event.target.value)} placeholder="I’m leaving behind…" /></label>
-      <div className="mt-1 flex flex-wrap justify-between gap-2 text-sm text-muted"><span>Prototype: posts stay in this browser. Please don’t include personal details.</span><span>{text.length}/240</span></div>
+      <div className="mt-1 flex flex-wrap justify-between gap-2 text-sm text-muted"><span>Your posts stay in this browser. Leave out names and contact details.</span><span>{text.length}/240</span></div>
       <fieldset className="mt-4"><legend className={field}>Category</legend><div className="mt-2 flex flex-wrap gap-2">{categories.map(item => <button key={item} type="button" aria-pressed={category === item} className={`${secondary} ${category === item ? 'ring-2 ring-gold' : ''}`} onClick={() => setCategory(item)}>{item}</button>)}</div></fieldset>
       <button className={`${primary} mt-5`} disabled={busy}>{busy ? 'Posting…' : 'Post anonymously'} <ArrowRight size={16} /></button>
       {error && <p role="alert" className="mt-3 text-sm text-[#ffb2bd]">{error}</p>}
@@ -222,7 +222,7 @@ export function Wall() {
     </div>
     <div className="columns-1 gap-4 sm:columns-2 lg:columns-3">{visible.map(post => <article key={post.id} className={`${surface} mb-4 break-inside-avoid`}>
       <span className="rounded-full border px-2.5 py-1 text-[12px] font-semibold" style={{ color: colors[post.category], borderColor: `${colors[post.category]}66` }}>{post.category}</span>
-      <p className="mt-3 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{post.text}</p>
+      <p className="mt-3 text-sm leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">{post.text}</p>
       <p className="mt-3 text-sm text-muted">{post.local ? 'Anonymous · saved here' : 'Anonymous · sample post'}</p>
     </article>)}</div>
   </>
@@ -236,14 +236,14 @@ function MapCanvas() {
     let alive = true
     void import('leaflet').then(L => {
       if (!alive || !node.current) return
-      const instance = L.map(node.current, { scrollWheelZoom: false }).setView([8, 3], 4)
+      const instance = L.map(node.current, { scrollWheelZoom: false }).setView([6.49, 3.39], 11)
       map.current = instance
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom: 19 }).on('tileerror', () => { if (alive) setTilesFailed(true) }).addTo(instance)
     }).catch(() => { if (alive) setTilesFailed(true) })
     return () => { alive = false; map.current?.remove(); map.current = null }
   }, [])
   return <div>
-    <div ref={node} aria-label="Map centered on West Africa" className="isolate h-[340px] overflow-hidden rounded-xl border border-[#52405d] !bg-[#241c35] sm:h-[440px] [&_.leaflet-tile-pane]:brightness-[.79] [&_.leaflet-tile-pane]:saturate-[.68]" />
+    <div ref={node} aria-label="Map of Lagos" className="isolate h-[340px] overflow-hidden rounded-xl border border-[#52405d] !bg-[#241c35] sm:h-[440px] [&_.leaflet-tile-pane]:brightness-[.79] [&_.leaflet-tile-pane]:saturate-[.68]" />
     {tilesFailed && <p role="status" className="mt-2 text-sm text-gold">Map tiles couldn’t load. Please try again later.</p>}
   </div>
 }
@@ -270,30 +270,30 @@ export function CommunityMap() {
         const suggestion = { name, area, type: type as SpotType, time }
         writeLocal('suggestions', [suggestion, ...readSuggestions()].slice(0, 50))
         form.reset()
-        setStatus('Suggestion saved as a private draft on this device. It is not published.')
+        setStatus('Draft saved in this browser.')
       }
       catch { setError('Couldn’t save this suggestion in your browser.') }
       finally { setBusy(false) }
     })
   }
   return <>
-    <Heading eyebrow="PLACES & CELEBRATIONS" title="Community Map" description="A shared map for celebrations and community locations around the world." icon={<MapPin size={17} />} />
+    <Heading eyebrow="NEW YEAR’S EVE" title="Lagos Map" description="Where are you heading tonight? Check the map and save the details here." icon={<MapPin size={17} />} />
     <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
       <MapCanvas />
       <section className={`${surface} flex min-h-[220px] flex-col justify-center`}>
-        <h2 className="font-display text-xl font-bold">Community locations</h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted">No locations have been published yet. Additions will appear here after they are reviewed.</p>
+        <h2 className="font-display text-xl font-bold">Places to go</h2>
+        <p className="mt-2 text-sm leading-[1.55] text-muted">No events are listed yet. You can still look around the map.</p>
       </section>
     </div>
     <form onSubmit={submit} className={`${surface} mt-5`}>
-      <h2 className="font-display text-2xl font-bold">Suggest a location</h2><p className="mt-1 text-sm text-muted">Suggestions are private drafts saved only in this browser; they are not published or sent for review.</p>
+      <h2 className="font-display text-2xl font-bold">Save a place</h2><p className="mt-1 text-sm text-muted">Only this browser keeps your draft. It won’t appear on the map.</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className={field}>Event or location name<input className={control} required name="name" maxLength={70} /></label>
         <label className={field}>Place or city<input className={control} required name="area" maxLength={50} /></label>
         <SelectField label="Type" name="type" options={spotTypes} />
         <label className={field}>Local start time<input className={control} type="time" required name="time" /></label>
       </div>
-      <button disabled={busy} className={`${primary} mt-4`}>{busy ? 'Saving…' : 'Save suggestion'}</button>
+      <button disabled={busy} className={`${primary} mt-4`}>{busy ? 'Saving…' : 'Save draft'}</button>
       {error && <p role="alert" className="mt-3 text-sm text-[#ffb2bd]">{error}</p>}
       {status && <p role="status" className="mt-3 text-sm text-gold">{status}</p>}
     </form>
@@ -309,7 +309,7 @@ export function Dev({ live }: { live: boolean }) {
   const escaped = sanitizeText(name, 48).replace(/[&"<>\n\r]/g, character => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;', '\n': ' ', '\r': ' ' })[character] ?? character)
   const snippet = `<script src="${origin}/widget.js" data-name="${escaped || 'Oya27'}" defer></script>`
   return <>
-    <Heading eyebrow="FOR DEVELOPERS" title="Embed the countdown." description="Add the Oya27 countdown to any site with one script tag. No account, API key, or dependencies required." icon={<CodeXml size={17} />} />
+    <Heading eyebrow="FOR DEVELOPERS" title="Embed the countdown." description="Copy the code below and paste it into your website where you want the countdown." icon={<CodeXml size={17} />} />
     <div className={pair}>
       <section className={surface}>
         <h2 className="font-display text-2xl font-bold">Your embed snippet</h2>

@@ -34,8 +34,8 @@ export default function Countdown({ live }: { live?: boolean }) {
   ] as const
   return <>
     <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5" role="timer" aria-label="Time until 2027">
-      {units.map(([label, value]) => <div key={label} className="flex min-w-0 flex-col items-center rounded-[12px] border border-[#66506d] bg-[#21172d]/90 px-0.5 py-2.5 sm:py-3">
-        <span suppressHydrationWarning className="font-poster text-[clamp(1.55rem,5.4vw,2.9rem)] leading-none text-[#ffe1a2] tabular-nums">{String(value).padStart(2, '0')}</span>
+      {units.map(([label, value]) => <div key={label} className="flex min-w-0 flex-col items-center rounded-[12px] border border-white/10 bg-white/5 backdrop-blur-sm px-0.5 py-2.5 sm:py-3">
+        <span suppressHydrationWarning className="font-poster text-[clamp(1.55rem,5.4vw,2.9rem)] leading-none gold-fill bg-clip-text text-transparent tabular-nums">{String(value).padStart(2, '0')}</span>
         <span className="mt-1.5 text-[12px] font-semibold text-[#ded0e8] sm:tracking-[0.12em] sm:uppercase">{label}</span>
       </div>)}
     </div>
