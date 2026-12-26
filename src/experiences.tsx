@@ -255,14 +255,14 @@ function MapCanvas() {
     let alive = true
     void import('leaflet').then(L => {
       if (!alive || !node.current) return
-      const instance = L.map(node.current, { scrollWheelZoom: false }).setView([6.49, 3.39], 11)
+      const instance = L.map(node.current, { scrollWheelZoom: false }).setView([9.0820, 8.6753], 6)
       map.current = instance
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom: 19 }).on('tileerror', () => { if (alive) setTilesFailed(true) }).addTo(instance)
     }).catch(() => { if (alive) setTilesFailed(true) })
     return () => { alive = false; map.current?.remove(); map.current = null }
   }, [])
   return <div>
-    <div ref={node} aria-label="Map of Lagos" className="isolate h-[340px] overflow-hidden rounded-xl border border-[#52405d] !bg-[#241c35] sm:h-[440px] [&_.leaflet-tile-pane]:brightness-[.79] [&_.leaflet-tile-pane]:saturate-[.68]" />
+    <div ref={node} aria-label="Map of Nigeria and West Africa" className="isolate h-[340px] overflow-hidden rounded-xl border border-[#52405d] !bg-[#241c35] sm:h-[440px] [&_.leaflet-tile-pane]:brightness-[.79] [&_.leaflet-tile-pane]:saturate-[.68]" />
     {tilesFailed && <p role="status" className="mt-2 text-sm text-gold">Map tiles couldn’t load. Please try again later.</p>}
   </div>
 }
@@ -296,7 +296,7 @@ export function CommunityMap() {
     })
   }
   return <>
-    <Heading eyebrow="NEW YEAR’S EVE" title="Lagos Map" description="Where are you heading tonight? Check the map and save the details here." icon={<MapPin size={17} />} />
+    <Heading eyebrow="NEW YEAR’S EVE" title="Crossover Map" description="Where are you heading on New Year's Eve? Check the map and save the details here." icon={<MapPin size={17} />} />
     <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
       <MapCanvas />
       <section className={`${surface} flex min-h-[220px] flex-col justify-center`}>

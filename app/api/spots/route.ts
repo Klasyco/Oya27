@@ -1,14 +1,27 @@
+import { supabaseDiagnostics } from '../../../lib/supabase'
 import { failure, withDatabase } from './responses'
 
 const types = ['church', 'club', 'fireworks', 'other']
 
 export async function GET() {
   return withDatabase('list', async client => {
-    const { data, error } = await client.from('spots')
+    const { data, error, status, statusText } = await client.from('spots')
       .select('id,name,type,area,lat,lng,start_time,rsvp_count')
       .eq('approved', true)
       .order('created_at', { ascending: false })
-    if (error) throw error
+    if (error) {
+      const diagnostics = supabaseDiagnostics(error, status, statusText)
+      console.error('[spots] GET /api/spots failed', diagnostics)
+      if (process.env.NODE_ENV === 'development') {
+        return Response.json({
+          ok: false,
+          error: diagnostics.error.message || 'Supabase query failed.',
+          code: diagnostics.error.code,
+          supabaseStatus: status,
+        }, { status: 500 })
+      }
+      throw error
+    }
     return Response.json(data ?? [], { headers: { 'Cache-Control': 'no-store' } })
   })
 }
