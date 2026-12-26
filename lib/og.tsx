@@ -1,31 +1,61 @@
 import { ImageResponse } from '@vercel/og'
-import { cardHeight, cardLabel, palettes, parseCard, type Card } from './cards'
-import { enforceRateLimit } from './rate-limit'
+import type { ReactElement } from 'react'
+import { sanitizeText } from './sanitize'
 
-function Sparkle({ color }: { color: string }) {
-  return <svg width="38" height="38" viewBox="0 0 40 40"><path fill={color} d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0Z" /></svg>
+// Static TTF versions from Google Fonts. Satori cannot use the browser's WOFF2 stylesheet.
+const faces = [
+  ['Space Grotesk', 700, 'spacegrotesk/v22/V8mQoQDjQSkFtoMM3T6r8E7mF71Q-gOoraIAEj4PVksj.ttf'],
+  ['Inter', 400, 'inter/v21/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf'],
+  ['Inter', 600, 'inter/v21/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf'],
+] as const
+
+async function loadFonts() {
+  return Promise.all(faces.map(async ([name, weight, path]) => {
+    const res = await fetch('https://fonts.gstatic.com/s/' + path, { signal: AbortSignal.timeout(8000) })
+    if (!res.ok) throw new Error(`Could not load ${name} ${weight} (${res.status})`)
+    return { name, weight, data: await res.arrayBuffer() }
+  }))
 }
 
-export function renderCard(request: Request, kind: Card['kind']) {
-  const limited = enforceRateLimit(request, `og:${kind}`, 10, 60_000)
-  if (limited) return limited
-  if (request.url.length > 2048) return Response.json({ error: 'Request URL is too long.' }, { status: 414 })
+let fontRequest: ReturnType<typeof loadFonts> | undefined
 
-  const card = parseCard(kind, new URL(request.url).searchParams)
-  if (!card) return Response.json({ error: 'Provide a card title and message.' }, { status: 400 })
-  const palette = palettes[card.theme]
-  return new ImageResponse(
-    <div style={{ width: '100%', height: '100%', display: 'flex', padding: 44, backgroundImage: `linear-gradient(150deg, ${palette.ink}, ${palette.paper})`, color: palette.accent, fontFamily: 'sans-serif' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', width: '100%', height: '100%', border: `2px solid ${palette.accent}`, padding: '65px 74px', textAlign: 'center' }}>
-        <div style={{ display: 'flex', fontSize: 43, fontWeight: 700, letterSpacing: 6, alignItems: 'center', gap: 18 }}><Sparkle color={palette.accent} />OYA27<Sparkle color={palette.accent} /></div>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
-          <div style={{ display: 'flex', fontSize: 30, fontWeight: 700, letterSpacing: 5 }}>{cardLabel(kind)}</div>
-          <div style={{ display: 'block', marginTop: 22, width: '100%', fontSize: card.title.length > 36 ? 63 : 84, lineHeight: 1.07, fontWeight: 700, overflowWrap: 'break-word' }}>{card.title}</div>
-          <div style={{ display: 'block', marginTop: 35, width: '100%', fontSize: card.text.length > 220 ? 34 : 42, lineHeight: 1.35, whiteSpace: 'pre-wrap', overflowWrap: 'break-word', color: '#fff5ff' }}>{card.text.replace(/\n{2,}/g, '\n').split('\n').slice(0, 6).join('\n')}</div>
-          {card.from && <div style={{ display: 'block', marginTop: 42, width: '100%', fontSize: 35, overflowWrap: 'break-word' }}>{'From ' + card.from}</div>}
-        </div>
-      </div>
-    </div>,
-    { width: 1080, height: cardHeight(kind), headers: { 'Cache-Control': 'no-store' } },
-  )
+export async function png(content: ReactElement, height: 1350 | 1920) {
+  // Share downloads across requests in a warm worker, and retry failed loads.
+  fontRequest ??= loadFonts().catch(error => {
+    fontRequest = undefined
+    throw error
+  })
+  const fonts = await fontRequest
+  return new ImageResponse(content, {
+    width: 1080, height, fonts,
+    headers: { 'Cache-Control': 'private, max-age=3600, no-transform' },
+  })
+}
+
+export function clean(value: string | null, limit: number) {
+  const text = sanitizeText(value ?? '', 8192).replace(/\s+/g, ' ')
+  const chars = Array.from(text)
+  return chars.length > limit ? chars.slice(0, limit - 1).join('').trimEnd() + '…' : text
+}
+
+export function Lines({ text, size, lines, color, center = false, label = false }: {
+  text: string
+  size: number
+  lines: number
+  color: string
+  center?: boolean
+  label?: boolean
+}) {
+  return <div style={{
+    display: 'flex', justifyContent: center ? 'center' : 'flex-start',
+    width: '100%', maxHeight: Math.ceil(size * 1.24 * lines), overflow: 'hidden',
+    fontFamily: label ? 'Inter' : 'Space Grotesk', fontWeight: label ? 600 : 700,
+    fontSize: size, color, lineHeight: 1.24, letterSpacing: label ? 4 : 0,
+    textAlign: center ? 'center' : 'left', lineClamp: lines, textOverflow: 'ellipsis',
+    wordBreak: 'break-word',
+  }}>{text}</div>
+}
+
+export function Watermark() {
+  return <div style={{ display: 'flex', position: 'absolute', bottom: 68, width: '100%', justifyContent: 'center', fontFamily: 'Inter', fontWeight: 400, fontSize: 26, letterSpacing: 2, color: '#b6aeba' }}>oya27.vercel.app</div>
 }
