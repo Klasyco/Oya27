@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, CodeXml, Copy, Gift, MapPin, MessageCircle, Sparkles } from 'lucide-react'
 import type { Map as LeafletMap } from 'leaflet'
-import Countdown from '../components/Countdown'
 import { celebrate } from '../components/Fireworks'
 import ShareButtons, { CardPreview } from '../components/ShareButtons'
 import { wrappedText, wrappedTitle, palettes, parseCard, type Card } from '../lib/cards'
@@ -647,14 +646,66 @@ export function CommunityMap() {
   </>
 }
 
+const devOrigin = 'https://oya27.vercel.app'
+const apiExamples = [
+  { path: '/api/countdown', details: 'Returns { serverTime, target, secondsLeft }', query: '' },
+  { path: '/api/og/wish', details: 'Query parameters: from, to, text, template', query: '?from=Tobi&to=Amina&text=Happy%20New%20Year%202027&template=gold' },
+  { path: '/api/og/wrapped', details: 'Query parameters: title, word, win, survived, song, energy', query: '?title=My%202026%20Wrapped&word=Growth&win=My%20first%20flat&survived=Work&song=Essence&energy=Peace' },
+]
+
+function DevCopyButton({ value, label, className }: { value: string; label: string; className: string }) {
+  const [feedback, setFeedback] = useState('')
+  const timer = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    setFeedback('')
+    return () => window.clearTimeout(timer.current)
+  }, [value])
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value)
+      setFeedback('Copied!')
+    } catch {
+      setFeedback('Copy manually')
+    }
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setFeedback(''), 1800)
+  }
+  return <button type="button" className={className} onClick={copy}>
+    <Copy size={16} /><span aria-live="polite">{feedback || label}</span>
+  </button>
+}
+
 export function Dev() {
-  const [origin, setOrigin] = useState('https://oya27.vercel.app')
   const [name, setName] = useState('Oya27')
-  const [message, setMessage] = useState('')
-  const [preview, setPreview] = useState(false)
-  useEffect(() => { setOrigin(window.location.origin) }, [])
-  const escaped = sanitizeText(name, 48).replace(/[&"<>\n\r]/g, character => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;', '\n': ' ', '\r': ' ' })[character] ?? character)
-  const snippet = `<script src="${origin}/widget.js" data-name="${escaped || 'Oya27'}" defer></script>`
+  const [preview, setPreview] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [tested, setTested] = useState(false)
+  const container = useRef<HTMLDivElement>(null)
+  const widget = useRef<HTMLScriptElement | null>(null)
+  const label = name.trim() || 'Oya27'
+  const escaped = label.replace(/[&"<>]/g, character => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[character] ?? character)
+  const snippet = `<script src="${devOrigin}/widget.js" data-name="${escaped}" defer></script>`
+
+  useEffect(() => {
+    const slot = container.current
+    if (!slot) return
+    const script = document.createElement('script')
+    script.src = '/widget.js'
+    script.onload = () => setPreview('ready')
+    script.onerror = () => setPreview('error')
+    widget.current = script
+    slot.append(script)
+    return () => {
+      script.onload = script.onerror = null
+      widget.current = null
+      slot.replaceChildren()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!widget.current) return
+    widget.current.dataset.name = label
+    widget.current.dispatchEvent(new Event('oya27:label'))
+  }, [label])
   return <>
     <Heading eyebrow="FOR DEVELOPERS" title="Embed the countdown." description="Copy the code below and paste it into your website where you want the countdown." icon={<CodeXml size={17} />} />
     <div className={pair}>
@@ -662,18 +713,36 @@ export function Dev() {
         <h2 className="font-display text-2xl font-bold">Your embed snippet</h2>
         <label className={`${field} mt-3`}>Widget label<input maxLength={48} value={name} onChange={event => setName(event.target.value)} className={control} /></label>
         <textarea aria-label="Embed code" readOnly rows={4} value={snippet} onClick={event => event.currentTarget.select()} className={`${control} mt-4 resize-y font-mono`} />
-        <button className={`${primary} mt-3`} onClick={async () => { try { await navigator.clipboard.writeText(snippet); setMessage('Embed code copied.') } catch { setMessage('Select and copy the snippet manually.') } }}><Copy size={16} /> Copy snippet</button>
-        {message && <p role="status" className="mt-2 text-sm text-gold">{message}</p>}
-        <p className="mt-4 text-sm text-muted">Paste it where you want the widget to appear. Use the URL of your deployed Next.js app when sharing the embed.</p>
+        <DevCopyButton className={`${primary} mt-3`} value={snippet} label="Copy snippet" />
+        <p className="mt-4 text-sm text-muted">Paste it where you want the widget to appear.</p>
       </section>
       <section className={surface}>
         <h2 className="font-display text-2xl font-bold">Widget preview</h2>
-        <p className="mt-3 mb-3 text-sm font-semibold text-gold">{sanitizeText(name, 48) || 'Oya27'} · UTC+1</p>
-        <Countdown />
-        <button type="button" className={`${secondary} mt-4`} onClick={() => { setPreview(true); celebrate() }}><Sparkles size={16} /> Test celebration</button>
-        {preview && <p className="mt-2 text-sm text-muted" role="status">Celebration tested. Motion is disabled if requested by your device.</p>}
+        <div ref={container} className="mt-3" />
+        {preview === 'error' && <p role="alert" className="text-sm text-muted">Couldn’t load the widget. Please refresh the page.</p>}
+        <button type="button" disabled={preview !== 'ready'} className={`${secondary} mt-4`} onClick={() => {
+          widget.current?.dispatchEvent(new Event('oya27:celebrate'))
+          setTested(true)
+        }}><Sparkles size={16} /> Test celebration</button>
+        {tested && <p className="mt-2 text-sm text-muted" role="status">Celebration tested. Motion is disabled if requested by your device.</p>}
         <a className="mt-3 flex min-h-11 items-center gap-2 text-sm font-semibold text-gold" href="/api/countdown" target="_blank" rel="noreferrer">View countdown API <ArrowUpRight size={16} /></a>
       </section>
     </div>
+    <section className={`${surface} mt-5`}>
+      <h2 className="font-display text-2xl font-bold">API</h2>
+      <div className="divide-y divide-white/10">
+        {apiExamples.map(({ path, details, query }) => {
+          const url = devOrigin + path + query
+          return <div key={path} className="flex flex-col items-start gap-3 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 text-sm">
+              <code className="font-semibold text-gold">GET {path}</code>
+              <p className="mt-1 text-muted">{details}</p>
+              <a href={url} className="mt-1 block text-xs text-muted underline [overflow-wrap:anywhere]" target="_blank" rel="noreferrer">{url}</a>
+            </div>
+            <DevCopyButton className={`${secondary} shrink-0`} value={url} label="Copy URL" />
+          </div>
+        })}
+      </div>
+    </section>
   </>
 }
