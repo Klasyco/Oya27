@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, CodeXml, Copy, Gift, MapPin, MessageCircle, Sparkles } from 'lucide-react'
 import type { Map as LeafletMap } from 'leaflet'
 import Countdown from '../components/Countdown'
@@ -240,11 +240,11 @@ type Spot = {
   start_time: string | null
   rsvp_count: number | null
 }
-type Coordinates = { lat: string; lng: string }
+type Coordinates = { lat: number; lng: number; fromDevice?: boolean }
 
 function MapCanvas({ spots, coords, onPick }: {
   spots: Spot[] | null
-  coords: Coordinates
+  coords: Coordinates | null
   onPick: (value: Coordinates) => void
 }) {
   const node = useRef<HTMLDivElement>(null)
@@ -258,7 +258,7 @@ function MapCanvas({ spots, coords, onPick }: {
       instance = L.map(node.current, { scrollWheelZoom: false }).setView([9.0820, 8.6753], 6)
       instance.on('click', event => {
         const { lat, lng } = event.latlng.wrap()
-        onPick({ lat: lat.toFixed(6), lng: lng.toFixed(6) })
+        if (Math.abs(lat) <= 90) onPick({ lat, lng })
       })
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom: 19 }).on('tileerror', () => { if (alive) setTilesFailed(true) }).addTo(instance)
       setMap({ instance, L })
@@ -283,9 +283,9 @@ function MapCanvas({ spots, coords, onPick }: {
   }, [map, spots])
 
   useEffect(() => {
-    if (!map || !coords.lat || !coords.lng) return
-    const lat = Number(coords.lat), lng = Number(coords.lng)
-    if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return
+    if (!map || !coords) return
+    const { lat, lng } = coords
+    if (coords.fromDevice) map.instance.setView([lat, lng], Math.max(15, map.instance.getZoom()))
     const marker = map.L.circleMarker([lat, lng], { color: 'white', fillColor: '#171020', fillOpacity: 1, radius: 8, interactive: false }).addTo(map.instance)
     return () => { marker.remove() }
   }, [map, coords])
@@ -338,7 +338,9 @@ function SpotRow({ spot }: { spot: Spot }) {
 export function CommunityMap() {
   const [spots, setSpots] = useState<Spot[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
-  const [coords, setCoords] = useState<Coordinates>({ lat: '', lng: '' })
+  const [coords, setCoords] = useState<Coordinates | null>(null)
+  const [locating, setLocating] = useState(false)
+  const locationRequest = useRef(0)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
@@ -361,6 +363,40 @@ export function CommunityMap() {
     return () => controller.abort()
   }, [loadFailed])
 
+  const pickLocation = useCallback((point: Coordinates) => {
+    // A map tap takes precedence over a pending geolocation request.
+    locationRequest.current++
+    setLocating(false)
+    setCoords(point)
+    setError('')
+    setStatus('')
+  }, [])
+
+  function requestCurrentLocation() {
+    setStatus('')
+    setError('')
+    if (!navigator.geolocation) {
+      setError('Location is unavailable on this device. Tap the map to set the spot.')
+      return
+    }
+    const request = ++locationRequest.current
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (request !== locationRequest.current) return
+        pickLocation({ lat: coords.latitude, lng: coords.longitude, fromDevice: true })
+      },
+      reason => {
+        if (request !== locationRequest.current) return
+        setLocating(false)
+        setError(reason.code === 1
+          ? 'Location access was denied. Tap the map to set the spot.'
+          : 'We couldn’t find your location. Try again or tap the map.')
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    )
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
@@ -369,11 +405,13 @@ export function CommunityMap() {
     const name = sanitizeText(String(values.name ?? ''), 70)
     const area = sanitizeText(String(values.area ?? ''), 50)
     if (!name || !area) { setError('Enter a location name and place.'); return }
+    if (!values.type) { setError('Choose a place type.'); return }
+    if (!coords) { setError('Tap the map or use your current location to set the spot.'); return }
     setBusy(true)
     try {
       const response = await fetch('/api/spots', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, area, type: values.type, lat: Number(coords.lat), lng: Number(coords.lng), start_time: values.time }),
+        body: JSON.stringify({ name, area, type: values.type, lat: coords.lat, lng: coords.lng, start_time: values.time }),
       })
       const data = await response.json()
       if (!response.ok || !data.ok) {
@@ -381,7 +419,7 @@ export function CommunityMap() {
         return
       }
       form.reset()
-      setCoords({ lat: '', lng: '' })
+      setCoords(null)
       setStatus("Submitted! We'll review it shortly.")
     } catch {
       setError('Couldn’t submit this place. Please try again.')
@@ -392,7 +430,7 @@ export function CommunityMap() {
   return <>
     <Heading eyebrow="NEW YEAR’S EVE" title="Crossover Map" description="Where are you heading on New Year's Eve? Check the map and save the details here." icon={<MapPin size={17} />} />
     <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
-      <MapCanvas spots={spots} coords={coords} onPick={setCoords} />
+      <MapCanvas spots={spots} coords={coords} onPick={pickLocation} />
       <section className={`${surface} min-h-[220px] lg:max-h-[440px] lg:overflow-y-auto`}>
         <h2 className="font-display text-xl font-bold">Places to go</h2>
         {loadFailed ? <div role="alert" className="mt-2 text-sm">
@@ -404,18 +442,24 @@ export function CommunityMap() {
     </div>
     <form onSubmit={submit} className={`${surface} mt-5`}>
       <h2 className="font-display text-2xl font-bold">Submit a place</h2>
-      <p className="mt-1 text-sm text-muted">Zoom in and tap the map to set the coordinates, or enter them below. We review each place before it appears on the map.</p>
+      <p className="mt-1 text-sm text-muted">Zoom in and tap the map to pick a spot. We review each place before it appears on the map.</p>
       <fieldset disabled={busy} className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className={field}>Event or location name<input className={control} required name="name" maxLength={70} /></label>
         <label className={field}>Place or city<input className={control} required name="area" maxLength={50} /></label>
-        <label className={field}>Type<select className={control} name="type">
+        <label className={field}>Type<select className={control} name="type" required>
           {Object.keys(spotColors).map(type => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}
         </select></label>
         <label className={field}>Local start time<input className={control} type="time" required name="time" /></label>
-        <label className={field}>Latitude<input className={control} type="number" step="any" min="-90" max="90" required name="lat" value={coords.lat} onChange={e => setCoords({ ...coords, lat: e.target.value })} /></label>
-        <label className={field}>Longitude<input className={control} type="number" step="any" min="-180" max="180" required name="lng" value={coords.lng} onChange={e => setCoords({ ...coords, lng: e.target.value })} /></label>
+        <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+          <button type="button" className={secondary} disabled={locating} onClick={requestCurrentLocation}>
+            <MapPin size={16} />{locating ? 'Finding your location…' : 'Use my current location'}
+          </button>
+          <p aria-live="polite" className="text-sm text-muted">
+            {coords && `Selected location: ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`}
+          </p>
+        </div>
       </fieldset>
-      <button disabled={busy} className={`${primary} mt-4`}>{busy ? 'Submitting…' : 'Submit for review'}</button>
+      <button disabled={busy || locating} className={`${primary} mt-4`}>{busy ? 'Submitting…' : 'Submit for review'}</button>
       {error && <p role="alert" className="mt-3 text-sm text-[#ffb2bd]">{error}</p>}
       {status && <p role="status" className="mt-3 text-sm text-gold">{status}</p>}
     </form>
