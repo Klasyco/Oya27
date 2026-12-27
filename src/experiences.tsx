@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, CodeXml, Copy, Gift, MapPin, MessageCircle, Sparkles } from 'lucide-react'
 import type { Map as LeafletMap } from 'leaflet'
+import { searchMapPlaces } from './map-search'
 import Countdown from '../components/Countdown'
 import { celebrate } from '../components/Fireworks'
 import ShareButtons, { CardPreview } from '../components/ShareButtons'
@@ -240,7 +241,7 @@ type Spot = {
   start_time: string | null
   rsvp_count: number | null
 }
-type Coordinates = { lat: number; lng: number; fromDevice?: boolean }
+type Coordinates = { lat: number; lng: number; recenter?: boolean; label?: string }
 
 function MapCanvas({ spots, coords, onPick }: {
   spots: Spot[] | null
@@ -285,7 +286,7 @@ function MapCanvas({ spots, coords, onPick }: {
   useEffect(() => {
     if (!map || !coords) return
     const { lat, lng } = coords
-    if (coords.fromDevice) map.instance.setView([lat, lng], Math.max(15, map.instance.getZoom()))
+    if (coords.recenter) map.instance.setView([lat, lng], Math.max(15, map.instance.getZoom()))
     const marker = map.L.circleMarker([lat, lng], { color: 'white', fillColor: '#171020', fillOpacity: 1, radius: 8, interactive: false }).addTo(map.instance)
     return () => { marker.remove() }
   }, [map, coords])
@@ -297,13 +298,33 @@ function MapCanvas({ spots, coords, onPick }: {
 }
 
 function SpotRow({ spot }: { spot: Spot }) {
+  const key = `oya27_rsvp_${spot.id}`
+  function alreadyGoing() {
+    try { return localStorage.getItem(key) !== null }
+    catch { return false }
+  }
   const [count, setCount] = useState(spot.rsvp_count ?? 0)
-  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle')
+  const [state, setState] = useState<'idle' | 'busy' | 'done'>(() => alreadyGoing() ? 'done' : 'idle')
   const [error, setError] = useState('')
+  useEffect(() => {
+    function sync(event: StorageEvent) {
+      if (event.key !== key || event.newValue === null) return
+      setState('done')
+      setCount(current => Math.max(current, Number(event.newValue) || 0))
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [key])
+
   async function rsvp() {
+    if (state !== 'idle') return
     setState('busy')
     setError('')
-    try {
+    async function save() {
+      if (alreadyGoing()) {
+        setState('done')
+        return
+      }
       const response = await fetch('/api/spots/rsvp', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: spot.id }),
       })
@@ -315,6 +336,13 @@ function SpotRow({ spot }: { spot: Spot }) {
       }
       setCount(data.rsvp_count)
       setState('done')
+      try { localStorage.setItem(key, String(data.rsvp_count)) }
+      catch { setError('RSVP saved. Your browser couldn’t remember it for next time.') }
+    }
+    try {
+      // Serialize simultaneous clicks from multiple tabs where Web Locks is available.
+      if (navigator.locks) await navigator.locks.request(key, save)
+      else await save()
     } catch {
       setError('Couldn’t save your RSVP. Please try again.')
       setState('idle')
@@ -328,11 +356,78 @@ function SpotRow({ spot }: { spot: Spot }) {
     <p className="text-sm text-muted">{spot.area || 'Area to be confirmed'} · {spot.start_time || 'Time to be confirmed'}</p>
     <p aria-live="polite" className="text-sm">{count} going</p>
     <div className="flex flex-wrap gap-2">
-      <button className={primary} disabled={state !== 'idle'} onClick={rsvp}>{state === 'done' ? 'Going' : state === 'busy' ? 'Saving…' : 'RSVP'}</button>
+      <button className={primary} disabled={state !== 'idle'} onClick={rsvp}>{state === 'done' ? "You're going" : state === 'busy' ? 'Saving…' : 'RSVP'}</button>
       <a className={secondary} href={`https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lng}`} target="_blank" rel="noopener noreferrer">Get Directions</a>
     </div>
     {error && <p role="alert" className="text-sm text-[#ffb2bd]">{error}</p>}
   </li>
+}
+
+function AddressSearch({ spots, onPick }: {
+  spots: Spot[] | null
+  onPick: (point: Coordinates) => void
+}) {
+  type Place = { label: string; lat: number; lng: number }
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<Place[]>([])
+  const [recent, setRecent] = useState<Place[]>([])
+  const [message, setMessage] = useState('')
+  const [searching, setSearching] = useState(false)
+  const [suggest, setSuggest] = useState(false)
+  const term = query.trim().toLowerCase()
+
+  useEffect(() => {
+    if (!suggest || term.length < 2) return
+    const timer = setTimeout(() => {
+      const local = (spots ?? []).map(({ name, area, lat, lng }) => ({
+        label: [name, area].filter(Boolean).join(', '), lat, lng,
+      }))
+      setResults([...recent, ...local].filter(place => place.label.toLowerCase().includes(term)).slice(0, 5))
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [term, spots, recent, suggest])
+
+  async function search() {
+    if (searching) return
+    setSuggest(false)
+    setSearching(true)
+    setMessage('')
+    try {
+      const { places, error } = await searchMapPlaces(term)
+      setResults(places)
+      setRecent(previous => [...places, ...previous.filter(p => !places.some(item => item.label === p.label))].slice(0, 25))
+      setMessage(error || (places.length ? '' : 'No matches. Try adding the city or tap the map.'))
+    } catch {
+      setMessage('Search failed. Tap the map or use your current location.')
+    } finally {
+      setSearching(false)
+    }
+  }
+  return <div className="min-w-0 sm:col-span-2">
+    <label className={field} htmlFor="place-search">Search for a place or address</label>
+    <div className="flex items-end gap-2">
+      <input id="place-search" type="search" autoComplete="off" maxLength={160} readOnly={searching}
+        className={`${control} min-w-0`} placeholder="Place, street or city" value={query}
+        onChange={event => { setQuery(event.target.value); setSuggest(true); setResults([]); setMessage('') }}
+        onKeyDown={event => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+            event.preventDefault()
+            void search()
+          }
+        }} />
+      <button type="button" className={secondary} disabled={searching || term.length < 3} onClick={search}>
+        {searching ? 'Searching…' : 'Search'}
+      </button>
+    </div>
+    {message && <p role="status" className="mt-2 text-sm text-muted">{message}</p>}
+    {!searching && results.length > 0 && <ul className="mt-2 divide-y divide-white/10 rounded-lg border border-white/10">
+      {results.map(({ label, lat, lng }, index) => <li key={index}>
+        <button type="button" className="min-h-11 w-full px-3 py-2 text-left text-sm hover:bg-white/10"
+          onClick={() => onPick({ lat, lng, label, recenter: true })}>{label}</button>
+      </li>)}
+    </ul>}
+    <a className="text-xs text-muted underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+  </div>
 }
 
 export function CommunityMap() {
@@ -384,7 +479,7 @@ export function CommunityMap() {
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         if (request !== locationRequest.current) return
-        pickLocation({ lat: coords.latitude, lng: coords.longitude, fromDevice: true })
+        pickLocation({ lat: coords.latitude, lng: coords.longitude, recenter: true })
       },
       reason => {
         if (request !== locationRequest.current) return
@@ -442,7 +537,7 @@ export function CommunityMap() {
     </div>
     <form onSubmit={submit} className={`${surface} mt-5`}>
       <h2 className="font-display text-2xl font-bold">Submit a place</h2>
-      <p className="mt-1 text-sm text-muted">Zoom in and tap the map to pick a spot. We review each place before it appears on the map.</p>
+      <p className="mt-1 text-sm text-muted">Choose a search result, tap the map or use your current location. We review each place before it appears on the map.</p>
       <fieldset disabled={busy} className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className={field}>Event or location name<input className={control} required name="name" maxLength={70} /></label>
         <label className={field}>Place or city<input className={control} required name="area" maxLength={50} /></label>
@@ -450,12 +545,13 @@ export function CommunityMap() {
           {Object.keys(spotColors).map(type => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}
         </select></label>
         <label className={field}>Local start time<input className={control} type="time" required name="time" /></label>
+        <AddressSearch key={coords ? `${coords.lat},${coords.lng}` : 'empty'} spots={spots} onPick={pickLocation} />
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           <button type="button" className={secondary} disabled={locating} onClick={requestCurrentLocation}>
             <MapPin size={16} />{locating ? 'Finding your location…' : 'Use my current location'}
           </button>
           <p aria-live="polite" className="text-sm text-muted">
-            {coords && `Selected location: ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`}
+            {coords && `Selected location: ${coords.label ? coords.label + ' · ' : ''}${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`}
           </p>
         </div>
       </fieldset>
