@@ -679,7 +679,7 @@ function DevCopyButton({ value, label, className }: { value: string; label: stri
 export function Dev() {
   const [name, setName] = useState('Oya27')
   const [preview, setPreview] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [tested, setTested] = useState(false)
+  const [previewMessage, setPreviewMessage] = useState('')
   const [canWatch, setCanWatch] = useState(false)
   const container = useRef<HTMLDivElement>(null)
   const widget = useRef<HTMLScriptElement | null>(null)
@@ -728,9 +728,11 @@ export function Dev() {
         {preview === 'error' && <p role="alert" className="text-sm text-muted">Couldn’t load the widget. Please refresh the page.</p>}
         <button type="button" disabled={preview !== 'ready'} className={`${secondary} mt-4`} onClick={() => {
           widget.current?.dispatchEvent(new Event('oya27:celebrate'))
-          setTested(true)
+          setPreviewMessage(window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'Celebration preview played (reduced motion).'
+            : 'Celebration preview played.')
         }}><Play size={16} aria-hidden="true" /> Test celebration</button>
-        {tested && <p className="mt-2 text-sm text-muted" role="status">Celebration tested. Motion is disabled if requested by your device.</p>}
+        {previewMessage && <p className="mt-2 text-sm text-muted" role="status">{previewMessage}</p>}
         {canWatch && <CelebrationVideo />}
         <a className="mt-3 flex min-h-11 items-center gap-2 text-sm font-semibold text-gold" href="/api/countdown" target="_blank" rel="noreferrer">View countdown API <ArrowUpRight size={16} /></a>
       </section>
