@@ -6,7 +6,7 @@ import { celebrate } from '../components/Fireworks'
 import ShareButtons, { CardPreview } from '../components/ShareButtons'
 import { wrappedText, wrappedTitle, palettes, parseCard, type Card } from '../lib/cards'
 import { sanitizeText } from '../lib/sanitize'
-import { closings, localWish, wishes, categories, samplePosts, type Post, type Category } from '../lib/demo'
+import { closings, localWish, wishes, categories, type Category } from '../lib/demo'
 
 const surface = 'min-w-0 rounded-2xl border border-[#3d2e4c] bg-panel p-4 sm:p-6'
 const control = 'mt-1.5 min-h-11 w-full rounded-lg border border-[#574568] bg-[#110d19] px-3 py-2 text-sm text-white placeholder:text-[#b1a3bd]'
@@ -159,59 +159,116 @@ export function Wrapped() {
   </>
 }
 
-function readWallPosts(): Post[] {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem('oya27-wall') ?? 'null')
-    if (!Array.isArray(value)) return []
-    return value.slice(0, 100).flatMap((entry): Post[] => {
-      if (typeof entry !== 'object' || entry === null) return []
-      const post = entry as Record<string, unknown>
-      if (typeof post.id !== 'string' || typeof post.text !== 'string' || !categories.includes(post.category as Category)) return []
-      const id = sanitizeText(post.id, 64)
-      const text = sanitizeText(post.text, 240)
-      return id && text ? [{ id, text, category: post.category as Category, local: true }] : []
-    })
-  } catch {
-    return []
-  }
+type WallPost = { id: string; text: string; category: Category; created_at: string }
+
+function wallPost(row: Record<string, unknown>): WallPost | null {
+  const category = categories.find(item => item.toLowerCase() === row.category)
+  if (!category || (typeof row.id !== 'string' && typeof row.id !== 'number') ||
+      typeof row.text !== 'string' || typeof row.created_at !== 'string') return null
+  return { id: String(row.id), category, text: row.text, created_at: row.created_at }
 }
 
-function writeLocal(key: string, value: unknown) { localStorage.setItem(`oya27-${key}`, JSON.stringify(value)) }
+function mergePosts(current: WallPost[], incoming: WallPost[]) {
+  const unique = new Map([...incoming, ...current].map(post => [post.id, post]))
+  return [...unique.values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 100)
+}
 
 export function Wall() {
-  const [posts, setPosts] = useState<Post[]>([])
+  const [posts, setPosts] = useState<WallPost[]>([])
+  const [feed, setFeed] = useState<'loading' | 'ready' | 'error'>('loading')
   const [category, setCategory] = useState<Category>('Drop')
   const [filter, setFilter] = useState<Category | 'All'>('All')
   const [text, setText] = useState('')
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const last = useRef(0)
-  useEffect(() => { setPosts(readWallPosts()) }, [])
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError(''); setStatus('')
-    const content = sanitizeText(text, 240)
-    if (!content) { setError('Write something before posting.'); return }
-    if (/(?:\+?\d[\s().-]*){7,}|\b[^\s@]+@[^\s@]+\.[a-z]{2,}\b|https?:\/\//i.test(content)) { setError('Please remove phone numbers, emails, and links to keep the wall anonymous.'); return }
-    if (Date.now() - last.current < 2000) { setError('Give it a moment before posting again.'); return }
-    setBusy(true)
-    requestAnimationFrame(() => {
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    let disconnect: (() => void) | undefined
+    async function load() {
       try {
-        const id = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
-        const updated = [{ id, category, text: content, local: true }, ...readWallPosts()].slice(0, 100)
-        writeLocal('wall', updated); setPosts(updated); setText(''); setFilter('All'); setStatus('Your anonymous post was saved in this browser.'); last.current = Date.now(); celebrate()
-      } catch { setError('Couldn’t save to this browser. Your draft is still here.') }
-      finally { setBusy(false) }
-    })
+        const response = await fetch('/api/wall', { cache: 'no-store', signal })
+        if (!response.ok) throw new Error()
+        const data = await response.json()
+        const rows = Array.isArray(data) ? data : data.posts
+        if (!Array.isArray(rows)) throw new Error()
+        const incoming = rows.map(wallPost).filter((post): post is WallPost => post !== null)
+        if (rows.length && !incoming.length) throw new Error()
+        if (signal.aborted) return
+        setPosts(current => mergePosts(current, incoming))
+        setFeed('ready')
+      } catch {
+        if (!signal.aborted) setFeed(current => current === 'ready' ? current : 'error')
+      }
+    }
+    void load()
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    if (url && key) {
+      void import('@supabase/supabase-js').then(({ createClient }) => {
+        if (signal.aborted) return
+        const client = createClient(url, key, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        })
+        const channel = client.channel('wall-approved-posts')
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'posts', filter: 'approved=eq.true' }, ({ new: row }) => {
+            if (signal.aborted || row.approved !== true) return
+            const post = wallPost(row)
+            if (post) setPosts(current => mergePosts(current, [post]))
+          })
+          .subscribe(state => {
+            // Catch inserts between the initial GET and subscription, and after reconnects.
+            if (!signal.aborted && state === 'SUBSCRIBED') void load()
+          })
+        disconnect = () => { void client.removeChannel(channel) }
+      }).catch(() => console.warn('[wall] Live updates unavailable'))
+    }
+    return () => { controller.abort(); disconnect?.() }
+  }, [])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    setError(''); setStatus('')
+    const content = text.trim()
+    if (!content) { setError('Write something before posting.'); return }
+    if (!categories.includes(category)) { setError('Choose a category before posting.'); return }
+    setBusy(true)
+    try {
+      const response = await fetch('/api/wall', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: content, category: category.toLowerCase() }),
+      })
+      const data = await response.json()
+      if (!response.ok || !data.ok) {
+        setError(data.error || 'Couldn’t share your post. Please try again.')
+        return
+      }
+      const post = wallPost(data.post)
+      if (!post) throw new Error()
+      setPosts(current => mergePosts(current, [post]))
+      setText('')
+      setFilter('All')
+      setStatus('Your anonymous post is on the wall.')
+      void import('canvas-confetti').then(({ default: confetti }) => confetti({
+        particleCount: 32, spread: 58, origin: { y: 0.64 }, colors: ['#f5cb73', '#c9a6ff', '#fff2b9', '#de7cf1'],
+        zIndex: 1000, disableForReducedMotion: true,
+      })).catch(() => {})
+    } catch {
+      setError('Couldn’t share your post. Please try again.')
+    } finally {
+      setBusy(false)
+    }
   }
-  const visible = [...posts, ...samplePosts].filter(post => filter === 'All' || filter === post.category)
+  const visible = posts.filter(post => filter === 'All' || filter === post.category)
   const colors = { Confess: '#f4aac9', Forgive: '#d7afff', Drop: '#f5cb73' }
   return <>
     <Heading eyebrow="LEAVE IT IN 2026" title="The Wall" description="What do you want to get off your chest before midnight?" icon={<MessageCircle size={17} />} />
     <form onSubmit={submit} className={surface}>
-      <label className={field}>What are you leaving behind?<textarea className={`${control} block min-h-24 resize-y`} value={text} maxLength={240} onChange={event => setText(event.target.value)} placeholder="I’m leaving behind…" /></label>
-      <div className="mt-1 flex flex-wrap justify-between gap-2 text-sm text-muted"><span>Your posts stay in this browser. Leave out names and contact details.</span><span>{text.length}/240</span></div>
+      <label className={field}>What are you leaving behind?<textarea className={`${control} block min-h-24 resize-y`} value={text} disabled={busy} maxLength={240} onChange={event => setText(event.target.value)} placeholder="I’m leaving behind…" /></label>
+      <div className="mt-1 flex flex-wrap justify-between gap-2 text-sm text-muted"><span>Posts are anonymous. Leave out names and contact details.</span><span>{text.length}/240</span></div>
       <fieldset className="mt-4"><legend className={field}>Category</legend><div className="mt-2 flex flex-wrap gap-2">{categories.map(item => <button key={item} type="button" aria-pressed={category === item} className={`${secondary} ${category === item ? 'ring-2 ring-gold' : ''}`} onClick={() => setCategory(item)}>{item}</button>)}</div></fieldset>
       <button className={`${primary} mt-5`} disabled={busy}>{busy ? 'Posting…' : 'Post anonymously'} <ArrowRight size={16} /></button>
       {error && <p role="alert" className="mt-3 text-sm text-[#ffb2bd]">{error}</p>}
@@ -221,10 +278,13 @@ export function Wall() {
       <h2 className="font-display text-2xl font-bold">On the wall <span className="text-sm text-muted">({visible.length})</span></h2>
       <div role="group" aria-label="Filter by category" className="flex flex-wrap gap-2">{(['All', ...categories] as const).map(item => <button key={item} type="button" aria-pressed={filter === item} className={`${secondary} ${filter === item ? 'ring-2 ring-gold' : ''}`} onClick={() => setFilter(item)}>{item}</button>)}</div>
     </div>
+    {posts.length === 0 && <p role="status" className="text-sm text-muted">
+      {feed === 'ready' ? 'The wall is quiet. Leave something in 2026.' : feed === 'error' ? 'Couldn’t load the wall. Please try again later.' : 'Loading posts…'}
+    </p>}
     <div className="columns-1 gap-4 sm:columns-2 lg:columns-3">{visible.map(post => <article key={post.id} className={`${surface} mb-4 break-inside-avoid`}>
       <span className="rounded-full border px-2.5 py-1 text-[12px] font-semibold" style={{ color: colors[post.category], borderColor: `${colors[post.category]}66` }}>{post.category}</span>
       <p className="mt-3 text-sm leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">{post.text}</p>
-      <p className="mt-3 text-sm text-muted">{post.local ? 'Anonymous · saved here' : 'Anonymous · sample post'}</p>
+      <p className="mt-3 text-sm text-muted">Anonymous</p>
     </article>)}</div>
   </>
 }
