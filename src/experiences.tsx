@@ -382,21 +382,22 @@ function AddressSearch({ spots, onPick }: {
       const local = (spots ?? []).map(({ name, area, lat, lng }) => ({
         label: [name, area].filter(Boolean).join(', '), lat, lng,
       }))
-      setResults([...recent, ...local].filter(place => place.label.toLowerCase().includes(term)).slice(0, 5))
+      setResults([...recent, ...local].filter(place => place.label.toLowerCase().includes(term)).slice(0, 3))
     }, 500)
     return () => clearTimeout(timer)
   }, [term, spots, recent, suggest])
 
-  async function search() {
+  async function search(form: HTMLFormElement | null) {
     if (searching) return
     setSuggest(false)
     setSearching(true)
     setMessage('')
     try {
-      const { places, error } = await searchMapPlaces(term)
+      const area = form ? new FormData(form).get('area') : ''
+      const { places, error } = await searchMapPlaces(query.trim(), String(area ?? ''))
       setResults(places)
       setRecent(previous => [...places, ...previous.filter(p => !places.some(item => item.label === p.label))].slice(0, 25))
-      setMessage(error || (places.length ? '' : 'No matches. Try adding the city or tap the map.'))
+      setMessage(error || (places.length ? '' : "No matches found. Try a landmark + city (e.g. 'Iba Lagos'), tap the map, or use your current location."))
     } catch {
       setMessage('Search failed. Tap the map or use your current location.')
     } finally {
@@ -412,10 +413,10 @@ function AddressSearch({ spots, onPick }: {
         onKeyDown={event => {
           if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
             event.preventDefault()
-            void search()
+            void search(event.currentTarget.form)
           }
         }} />
-      <button type="button" className={secondary} disabled={searching || term.length < 3} onClick={search}>
+      <button type="button" className={secondary} disabled={searching || term.length < 3} onClick={event => void search(event.currentTarget.form)}>
         {searching ? 'Searching…' : 'Search'}
       </button>
     </div>
