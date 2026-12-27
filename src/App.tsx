@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowDown, ArrowRight, ArrowUpRight, CodeXml, Globe2, Menu, Sparkles, X } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUpRight, CodeXml, Globe2, Menu, X } from 'lucide-react'
 import Countdown from '../components/Countdown'
 import MenuPreview from '../components/MenuPreview'
 import { CommunityMap, Dev, Wall, Wish, Wrapped } from './experiences'
@@ -43,7 +43,7 @@ function Home() {
       <div aria-hidden="true" className="absolute inset-0 -z-20 bg-[radial-gradient(ellipse_at_top_right,#51305b,transparent_65%),radial-gradient(ellipse_at_bottom_left,#352344,transparent_70%)]" />
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#120a20_0%,rgba(19,11,28,.93)_18%,rgba(19,11,28,.70)_43%,rgba(19,11,28,.06)_100%),linear-gradient(0deg,#100a19_0%,transparent_40%)]" />
       <div className="px-4 pt-6 pb-4 sm:px-11 sm:pt-10 sm:pb-6 lg:px-[54px] lg:pt-16 lg:pb-8">
-        <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#755535] bg-[#2b1d27] px-3 py-1.5 text-[12px] font-semibold tracking-[0.16em] text-gold"><Sparkles size={14} /> THE 2027 COUNTDOWN</p>
+        <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#755535] bg-[#2b1d27] px-3 py-1.5 text-[12px] font-semibold tracking-[0.16em] text-gold">THE 2027 COUNTDOWN</p>
         <h1 id="hero-title" className="font-poster text-[clamp(2.65rem,10vw,6rem)] leading-none">Oya<span className="gold-fill bg-clip-text text-transparent">27</span><span className="sr-only">: Countdown to 2027</span></h1>
         <p className="mt-4 max-w-[440px] text-[15px] text-[#e0d4e9] sm:text-base leading-[1.55]">Wherever you are, let’s count down to 2027 together.</p>
         <div className="mt-5 max-w-[472px] sm:mt-6"><Countdown /></div>
@@ -54,7 +54,7 @@ function Home() {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-[#715779]/35 bg-[#130d1c]/85 px-4 py-3 text-sm text-[#d5c6de] sm:px-11 lg:px-[54px]">
         <span className="inline-flex items-center gap-2"><Globe2 size={15} className="text-gold" /> Midnight · UTC+1</span>
-        <span className="inline-flex items-center gap-2 font-display font-medium tracking-wide"><span className="text-gold">✦</span> JAN 01, 2027</span>
+        <span className="inline-flex items-center gap-2 font-display font-medium tracking-wide">JAN 01, 2027</span>
       </div>
     </section>
     <section id="experiences" className="scroll-mt-5 py-16 lg:py-24" aria-labelledby="experiences-title">

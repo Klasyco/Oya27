@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { secondsLeft } from '../lib/countdown'
 import Fireworks from './Fireworks'
+import CelebrationVideo from './CelebrationVideo'
 
 export default function Countdown() {
   const [seconds, setSeconds] = useState<number | null>(null)
@@ -37,5 +38,6 @@ export default function Countdown() {
     </div>
     <p role="status" className="sr-only">{finished ? 'Happy New Year!' : ''}</p>
     <Fireworks active={finished} />
+    {finished && <CelebrationVideo />}
   </>
 }

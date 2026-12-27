@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, ArrowUpRight, CodeXml, Copy, Gift, MapPin, MessageCircle, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, CodeXml, Copy, Gift, MapPin, MessageCircle, Play } from 'lucide-react'
 import type { Map as LeafletMap } from 'leaflet'
 import { celebrate } from '../components/Fireworks'
+import CelebrationVideo from '../components/CelebrationVideo'
 import ShareButtons, { CardPreview } from '../components/ShareButtons'
 import { wrappedText, wrappedTitle, palettes, parseCard, type Card } from '../lib/cards'
 import { sanitizeText } from '../lib/sanitize'
@@ -14,7 +15,7 @@ const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounde
 const pair = 'grid items-start gap-5 lg:grid-cols-2'
 const field = 'block min-w-0 text-sm font-semibold text-[#f1e5f8]'
 
-function Heading({ eyebrow, title, description, icon }: { eyebrow: string; title: string; description: string; icon: ReactNode }) {
+function Heading({ eyebrow, title, description, icon }: { eyebrow: string; title: string; description: string; icon?: ReactNode }) {
   return <div className="relative isolate mb-6 overflow-hidden rounded-[22px] border border-[#493358] bg-ink p-5 sm:p-8">
     <a href="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted hover:text-gold"><ArrowLeft size={16} /> Back to countdown</a>
     <div className="mt-2 flex items-center gap-2 text-[12px] font-bold tracking-[0.19em] text-gold">{icon} {eyebrow}</div>
@@ -98,7 +99,7 @@ export function Wish() {
           {(Object.keys(palettes) as Card['theme'][]).map(key => <button key={key} type="button" aria-pressed={theme === key} onClick={() => setTheme(key)} className={`${secondary} ${theme === key ? 'ring-2 ring-gold' : ''}`}><span className="size-2.5 rounded-full" style={{ background: palettes[key].accent }} /> {palettes[key].label}</button>)}
         </div></fieldset>
         {error && <p role="alert" className="mt-3 text-sm text-[#ffb2bd]">{error}</p>}
-        <button className={`${primary} mt-6`} disabled={busy}><Sparkles size={17} /> {busy ? 'Creating…' : 'Make my wish'}</button>
+        <button className={`${primary} mt-6`} disabled={busy}>{busy ? 'Creating…' : 'Make my wish'}</button>
       </form>
       <Result card={card} fallback={{ kind: 'wish', title: 'To Amina', from: 'Tobi', theme, text: wishes.Sweet[0] }} />
     </div>
@@ -139,7 +140,7 @@ export function Wrapped() {
     celebrate()
   }
   return <>
-    <Heading eyebrow="YOUR 2026" title="Wrapped" description="Five quick questions about your year. Then you’ll have a story you can share." icon={<Sparkles size={17} />} />
+    <Heading eyebrow="YOUR 2026" title="Wrapped" description="Five quick questions about your year. Then you’ll have a story you can share." />
     <div className={pair}>
       <form className={surface} onSubmit={submit}>
         <label htmlFor="wrapped-progress" className="text-sm font-semibold text-gold">Question {step + 1} of {questions.length}</label>
@@ -679,6 +680,7 @@ export function Dev() {
   const [name, setName] = useState('Oya27')
   const [preview, setPreview] = useState<'loading' | 'ready' | 'error'>('loading')
   const [tested, setTested] = useState(false)
+  const [canWatch, setCanWatch] = useState(false)
   const container = useRef<HTMLDivElement>(null)
   const widget = useRef<HTMLScriptElement | null>(null)
   const label = name.trim() || 'Oya27'
@@ -690,6 +692,10 @@ export function Dev() {
     if (!slot) return
     const script = document.createElement('script')
     script.src = '/widget.js'
+    script.addEventListener('oya27:celebration-end', event => {
+      event.preventDefault()
+      setCanWatch(true)
+    })
     script.onload = () => setPreview('ready')
     script.onerror = () => setPreview('error')
     widget.current = script
@@ -723,8 +729,9 @@ export function Dev() {
         <button type="button" disabled={preview !== 'ready'} className={`${secondary} mt-4`} onClick={() => {
           widget.current?.dispatchEvent(new Event('oya27:celebrate'))
           setTested(true)
-        }}><Sparkles size={16} /> Test celebration</button>
+        }}><Play size={16} aria-hidden="true" /> Test celebration</button>
         {tested && <p className="mt-2 text-sm text-muted" role="status">Celebration tested. Motion is disabled if requested by your device.</p>}
+        {canWatch && <CelebrationVideo />}
         <a className="mt-3 flex min-h-11 items-center gap-2 text-sm font-semibold text-gold" href="/api/countdown" target="_blank" rel="noreferrer">View countdown API <ArrowUpRight size={16} /></a>
       </section>
     </div>

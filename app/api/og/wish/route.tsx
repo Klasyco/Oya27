@@ -65,11 +65,7 @@ export async function GET(request: Request) {
       <div style={{ display: 'flex', position: 'absolute', top: 38, left: 38, width: 1004, height: 1274, border: '2px solid ' + theme.rule, borderRadius: 38 }} />
       <div style={{ display: 'flex', position: 'absolute', top: 122, width: 872, flexDirection: 'column', alignItems: 'center' }}>
         <Lines text={('From ' + from).toUpperCase()} size={28} lines={2} color={theme.accent} center label />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 22, marginTop: 34 }}>
-          <div style={{ width: 106, height: 2, backgroundColor: theme.rule }} />
-          <svg width="48" height="48" viewBox="0 0 48 48"><path fill={theme.accent} d="M24 0Q26 22 48 24Q26 26 24 48Q22 26 0 24Q22 22 24 0Z" /></svg>
-          <div style={{ width: 106, height: 2, backgroundColor: theme.rule }} />
-        </div>
+        <div style={{ width: 304, height: 2, marginTop: 57, backgroundColor: theme.rule }} />
       </div>
       <div style={{ display: 'flex', width: 872, height: 774, alignItems: 'center', overflow: 'hidden' }}>
         <Lines text={text} size={size} lines={Math.floor(774 / (size * 1.24))} color="#fff9ef" center />
