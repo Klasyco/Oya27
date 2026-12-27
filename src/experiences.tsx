@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, CodeXml, Copy, Gift, MapPin, MessageCircle, Sparkles } from 'lucide-react'
 import type { Map as LeafletMap } from 'leaflet'
-import { searchMapPlaces } from './map-search'
 import Countdown from '../components/Countdown'
 import { celebrate } from '../components/Fireworks'
 import ShareButtons, { CardPreview } from '../components/ShareButtons'
@@ -363,6 +362,15 @@ function SpotRow({ spot }: { spot: Spot }) {
   </li>
 }
 
+async function geocode(q: string, city: string, signal: AbortSignal) {
+  const params = new URLSearchParams({ q })
+  if (city) params.set('city', city)
+  const response = await fetch('/api/geocode?' + params, { signal })
+  if (!response.ok) throw new Error('Geocoding unavailable')
+  const { results }: { results: { lat: number; lng: number; displayName: string }[] } = await response.json()
+  return results.slice(0, 5).map(({ lat, lng, displayName }) => ({ lat, lng, label: displayName }))
+}
+
 function AddressSearch({ spots, onPick }: {
   spots: Spot[] | null
   onPick: (point: Coordinates) => void
@@ -374,7 +382,10 @@ function AddressSearch({ spots, onPick }: {
   const [message, setMessage] = useState('')
   const [searching, setSearching] = useState(false)
   const [suggest, setSuggest] = useState(false)
+  const pending = useRef<AbortController | null>(null)
   const term = query.trim().toLowerCase()
+
+  useEffect(() => () => pending.current?.abort(), [])
 
   useEffect(() => {
     if (!suggest || term.length < 2) return
@@ -382,25 +393,38 @@ function AddressSearch({ spots, onPick }: {
       const local = (spots ?? []).map(({ name, area, lat, lng }) => ({
         label: [name, area].filter(Boolean).join(', '), lat, lng,
       }))
-      setResults([...recent, ...local].filter(place => place.label.toLowerCase().includes(term)).slice(0, 3))
-    }, 500)
+      setResults([...recent, ...local].filter(place => place.label.toLowerCase().includes(term)).slice(0, 5))
+    }, 600)
     return () => clearTimeout(timer)
   }, [term, spots, recent, suggest])
 
   async function search(form: HTMLFormElement | null) {
-    if (searching) return
+    if (pending.current || term.length < 2) return
+    const controller = new AbortController()
+    pending.current = controller
     setSuggest(false)
     setSearching(true)
+    setResults([])
     setMessage('')
     try {
-      const area = form ? new FormData(form).get('area') : ''
-      const { places, error } = await searchMapPlaces(query.trim(), String(area ?? ''))
+      const city = String(form ? new FormData(form).get('area') ?? '' : '').trim()
+      const address = query.trim()
+      let places = await geocode(address, city, controller.signal)
+      if (!places.length) {
+        const simplified = address.replace(/\([^)]*\)/g, ' ')
+          .replace(/^\s*(?:(?:no\.?|number|house|plot|block|building|flat)\s*)?#?\s*\d+[a-z]?(?:\s*[-/]\s*\d+[a-z]?)?\b[\s,.:;-]*/i, '')
+          .replace(/\s+/g, ' ').trim()
+        if (simplified.length >= 2 && simplified !== address) {
+          places = await geocode(simplified, city, controller.signal)
+        }
+      }
       setResults(places)
       setRecent(previous => [...places, ...previous.filter(p => !places.some(item => item.label === p.label))].slice(0, 25))
-      setMessage(error || (places.length ? '' : "No matches found. Try a landmark + city (e.g. 'Iba Lagos'), tap the map, or use your current location."))
+      setMessage(places.length ? '' : 'No matches found. Try a landmark + city, tap the map, or use your current location.')
     } catch {
-      setMessage('Search failed. Tap the map or use your current location.')
+      setMessage('Search is temporarily unavailable. Tap the map or use your current location.')
     } finally {
+      pending.current = null
       setSearching(false)
     }
   }
@@ -416,7 +440,7 @@ function AddressSearch({ spots, onPick }: {
             void search(event.currentTarget.form)
           }
         }} />
-      <button type="button" className={secondary} disabled={searching || term.length < 3} onClick={event => void search(event.currentTarget.form)}>
+      <button type="button" className={secondary} disabled={searching || term.length < 2} onClick={event => void search(event.currentTarget.form)}>
         {searching ? 'Searching…' : 'Search'}
       </button>
     </div>
