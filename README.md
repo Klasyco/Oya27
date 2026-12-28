@@ -1,6 +1,6 @@
 # Oya27
 
-Oya27 uses the Next.js 15 App Router for all six pages and the countdown and card image APIs. Deploy to a host that runs Next.js server routes, such as Vercel.
+Oya27 uses the Next.js 15 App Router for the countdown, Wish, Wrapped, Map, Wall, widget documentation and celebration video. Deploy to a host that runs Next.js server routes, such as Vercel.
 
 ## Local development
 
@@ -10,9 +10,9 @@ Stop the development server before running `corepack pnpm build`. Serve the resu
 
 The clock targets midnight on January 1 at UTC+1 (`2027-01-01T00:00:00+01:00`). The embed script is available from `/widget.js`.
 
-This draft runs without credentials. The community map starts with no locations and is centered on Lagos. Wall posts are labeled sample content. Wall posts and location suggestions are saved only in the current browser; no submission is published across devices or sent for moderation. Wish and Wrapped still work with local text if generation fails.
+The Map and Wall use Supabase. Map submissions require manual approval. Wall submissions go through local checks and Gemini moderation when available. Approved posts are public and broadcast via Supabase Realtime. Wish and Wrapped can generate text locally if the API is offline.
 
-Create `.env.local` in the project root for local credentials. It is ignored by Git. Supabase URL and publishable/anon key are public client configuration, not secrets; configure and test Supabase RLS before enabling shared data. Set `GEMINI_API_KEY` on the server for `gemini-3.8-flash`. Never put server-only keys in `NEXT_PUBLIC_*` variables.
+Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `NEXT_PUBLIC_SITE_URL` in the ignored `.env.local` file. Point the site URL at the instance serving the card backgrounds. Keep `SUPABASE_SECRET_KEY` for the Wall and `GEMINI_API_KEY` for `gemini-3.8-flash` server-side. The SQL migrations assume the base tables already exist.
 
 ## Text generation
 

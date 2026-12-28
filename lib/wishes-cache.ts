@@ -1,4 +1,4 @@
-import { closings, wishes } from './demo'
+import { closings, wishes } from './legacy-wishes'
 
 export const relationships = {
   Friend: 'friend', Mum: 'family', Dad: 'family', Boss: 'work', 'Babe/Boyfriend': 'partner',

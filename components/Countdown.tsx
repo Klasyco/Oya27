@@ -1,25 +1,30 @@
 import { useEffect, useState } from 'react'
 import { secondsLeft } from '../lib/countdown'
 import Fireworks from './Fireworks'
-import CelebrationVideo from './CelebrationVideo'
 
 export default function Countdown() {
   const [seconds, setSeconds] = useState<number | null>(null)
   useEffect(() => {
     let offset = 0
+    let synced = false
     const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), 5000)
     function tick() {
       const next = secondsLeft(Date.now() + offset)
-      setSeconds(next)
+      if (next > 0 || synced) setSeconds(next)
     }
     const start = Date.now()
     void fetch('/api/countdown', { signal: controller.signal, cache: 'no-store' }).then(res => res.json()).then(({ serverTime }) => {
       const remote = Date.parse(serverTime)
-      if (Number.isFinite(remote)) { offset = remote - (Date.now() + start) / 2; tick() }
-    }).catch(() => {})
+      if (Number.isFinite(remote)) offset = remote - (Date.now() + start) / 2
+    }).catch(() => {}).finally(() => {
+      window.clearTimeout(timeout)
+      synced = true
+      tick()
+    })
     tick()
     const timer = window.setInterval(tick, 250)
-    return () => { controller.abort(); window.clearInterval(timer) }
+    return () => { controller.abort(); window.clearTimeout(timeout); window.clearInterval(timer) }
   }, [])
   const remaining = seconds ?? 0
   const finished = seconds !== null && seconds <= 0
@@ -38,6 +43,5 @@ export default function Countdown() {
     </div>
     <p role="status" className="sr-only">{finished ? 'Happy New Year!' : ''}</p>
     <Fireworks active={finished} />
-    {finished && <CelebrationVideo />}
   </>
 }

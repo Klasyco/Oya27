@@ -1,4 +1,26 @@
-import { samplePosts } from '../lib/demo'
+import { useEffect, useState } from 'react'
+
+function WallPreview() {
+  const [posts, setPosts] = useState<{ id: string | number; text: string }[]>([])
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetch('/api/wall', { signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (Array.isArray(data?.posts)) setPosts(data.posts.slice(0, 2))
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
+
+  return <div className="w-full divide-y divide-white/10 px-4">
+    {posts.length === 0 && <p className="text-center font-display text-xl font-bold text-[#f5accb]">What are you leaving in 2026?</p>}
+    {posts.map(post => <div key={post.id} className="py-3">
+      <p className="text-xs font-semibold text-[#f5accb]">Anonymous</p>
+      <p className="mt-1 line-clamp-3 text-sm leading-[1.55] wrap-anywhere">{post.text}</p>
+    </div>)}
+  </div>
+}
 
 export default function MenuPreview({ route }: { route: '/wish' | '/wrapped' | '/map' | '/wall' }) {
   switch (route) {
@@ -12,8 +34,8 @@ export default function MenuPreview({ route }: { route: '/wish' | '/wrapped' | '
     case '/wrapped':
       return <div className="flex h-full w-full flex-col justify-center gap-3 bg-[#211632] px-3 text-center">
         <p className="text-xs font-bold tracking-widest text-[#d8b6ff]">MY 2026 WRAPPED</p>
-        <p className="font-display text-2xl leading-tight font-bold text-[#e3caff]">Still Standing</p>
-        <p className="text-sm leading-[1.55]">My year in a word: Growth<br />Biggest win: My first flat<br />I survived: A setback<br />On repeat: Essence<br />2027 energy: Peace</p>
+        <p className="font-display text-2xl leading-tight font-bold text-[#e3caff]">Plot Twist Champion</p>
+        <p className="text-sm leading-[1.55]">My year in a word: Growth<br />Biggest win: My first flat<br />I survived: All of the above<br />On repeat: Essence<br />2027 energy: Peace</p>
       </div>
     case '/map':
       return <svg aria-hidden="true" viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full bg-[#122328]">
@@ -38,11 +60,6 @@ export default function MenuPreview({ route }: { route: '/wish' | '/wrapped' | '
         )}
       </svg>
     case '/wall':
-      return <div className="w-full divide-y divide-white/10 px-4">
-        {samplePosts.slice(0, 2).map(post => <div key={post.id} className="py-3">
-          <p className="text-xs font-semibold text-[#f5accb]">Anonymous · Sample</p>
-          <p className="mt-1 text-sm leading-[1.55]">{post.text}</p>
-        </div>)}
-      </div>
+      return <WallPreview />
   }
 }

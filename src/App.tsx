@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ArrowDown, ArrowRight, ArrowUpRight, CodeXml, Globe2, Menu, X } from 'lucide-react'
 import Countdown from '../components/Countdown'
 import MenuPreview from '../components/MenuPreview'
@@ -24,14 +24,20 @@ function Brand() {
 
 function Header({ path }: { path: string }) {
   const [open, setOpen] = useState(false)
-  return <header className="relative z-10 border-b border-white/10 bg-ink">
+  const toggle = useRef<HTMLButtonElement>(null)
+  return <header onKeyDown={event => {
+    if (open && event.key === 'Escape') {
+      setOpen(false)
+      toggle.current?.focus()
+    }
+  }} className="relative z-10 border-b border-white/10 bg-ink">
     <div className={`${width} flex h-[72px] items-center justify-between gap-5`}>
       <Brand />
       <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
         {nav.map(item => <a key={item.route} href={item.route} aria-current={path === item.route ? 'page' : undefined} className={`inline-flex min-h-11 items-center rounded-lg px-3.5 text-sm font-medium ${path === item.route ? 'bg-[#2b2035] text-gold' : 'text-muted hover:bg-white/5 hover:text-white'}`}>{item.nav}</a>)}
       </nav>
       <span className="ml-auto hidden shrink-0 items-center gap-2 rounded-full border border-[#3d2c48] px-3 py-1.5 text-[12px] font-semibold tracking-wide text-[#e5cffa] sm:inline-flex lg:ml-0"><span className="size-1.5 rounded-full bg-[#bb8cfc]" /> 2027 · UTC+1</span>
-      <button type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen(!open)} className="grid size-11 place-items-center rounded-lg border border-white/15 lg:hidden">{open ? <X size={20} /> : <Menu size={20} />}</button>
+      <button ref={toggle} type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen(!open)} className="grid size-11 place-items-center rounded-lg border border-white/15 lg:hidden">{open ? <X size={20} /> : <Menu size={20} />}</button>
     </div>
     {open && <nav id="mobile-nav" aria-label="Mobile navigation" className={`${width} grid grid-cols-2 gap-1 pb-4 lg:hidden`}>{nav.map(item => <a key={item.route} href={item.route} aria-current={path === item.route ? 'page' : undefined} className={`flex min-h-11 items-center rounded-lg px-3 text-sm ${path === item.route ? 'bg-[#2b2035] text-gold' : 'text-muted'}`}>{item.nav}</a>)}</nav>}
   </header>
@@ -62,13 +68,13 @@ function Home() {
       <h2 id="experiences-title" className="mt-2 font-display text-3xl font-bold tracking-[-0.06em] sm:text-[40px]">What’s the plan?</h2>
       <p className="mt-2 text-sm leading-[1.55] text-muted">Send a wish, look back at your year or leave something behind.</p>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {features.map(({ route, nav: title, description, color, cta }) => <a key={route} href={route} aria-label={title} className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm transition-transform hover:-translate-y-1">
+        {features.map(({ route, nav: title, description, color, cta }) => <a key={route} href={route} aria-label={title} className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm motion-safe:transition-transform motion-safe:hover:-translate-y-1">
           <div className="relative grid h-60 place-items-center overflow-hidden rounded-xl bg-[#100d18]">
             <MenuPreview route={route} />
           </div>
           <h3 className="mt-4 font-display text-xl font-bold tracking-[-0.045em]">{title}</h3>
           <p className="mt-1 mb-3 text-sm leading-[1.55] text-muted">{description}</p>
-          <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color }}>{cta} <ArrowUpRight size={15} className="transition-transform group-hover:translate-x-0.5" /></span>
+          <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color }}>{cta} <ArrowUpRight size={15} className="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" /></span>
         </a>)}
       </div>
     </section>

@@ -3,7 +3,11 @@
   const script = document.currentScript
   if (!script?.isConnected) return
   const origin = new URL(script.src || location.href).origin
-  const host = document.createElement('div')
+  // Home has its own synced clock. Share the animation without mounting another timer.
+  const effectsOnly = script.hasAttribute('data-effects-only')
+  const host = effectsOnly ? script : document.createElement('div')
+  script.addEventListener('oya27:celebrate', celebrate)
+  if (effectsOnly) return
   function mount() {
     const slot = document.getElementById('oya27-widget')
     if (slot) slot.append(host)
@@ -45,7 +49,6 @@
   }
   updateLabel()
   script.addEventListener('oya27:label', updateLabel)
-  script.addEventListener('oya27:celebrate', celebrate)
   const clock = document.createElement('div')
   clock.className = 'time'
   clock.setAttribute('role', 'timer')
@@ -102,7 +105,7 @@
       title.remove()
       if (!host.isConnected) return
       const ended = new Event('oya27:celebration-end', { cancelable: true })
-      if (script.dispatchEvent(ended) && !section.querySelector('[data-watch]')) {
+      if (script.dispatchEvent(ended) && !effectsOnly && !section.querySelector('[data-watch]')) {
         const watch = document.createElement('a')
         watch.dataset.watch = ''
         watch.href = origin + '/celebration'

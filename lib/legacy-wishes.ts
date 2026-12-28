@@ -1,5 +1,3 @@
-import type { Category } from './community'
-
 // Shared wish links use the positions of these options. Append new entries to preserve old links.
 export const closings: Record<string, string> = {
   Friend: 'So glad we get another year of friendship.',
@@ -30,23 +28,3 @@ export const wishes: Record<string, string[]> = {
     'May the prayers you whispered in 2026 become the testimonies you share in 2027.',
   ],
 }
-
-export type Post = { id: string; category: Category; text: string; local?: boolean }
-const entries = [
-  'I’m leaving the idea that rest is something I have to earn.',
-  'I forgive myself for taking the long way to get here.',
-  'I still have half the voice notes I said I’d delete.',
-  'Goodbye to saying yes just to keep the peace.',
-  'I forgive the friend I never got closure from. I hope we’re both okay.',
-  'I told everyone I was journaling. It was actually five drafts in my Notes app.',
-  'Dropping the pressure to have the next five years figured out.',
-  'I forgive myself for not knowing sooner what I know now.',
-  'I was grateful and tired at the same time. Both were true.',
-  'Leaving the group chat plans that never leave the group chat.',
-  'I forgive the version of me that didn’t ask for help.',
-  'I didn’t finish my reading list. I did learn a new favorite recipe.',
-  'No more measuring a good day only by how productive it was.',
-  'I’m making peace with the plans that changed.',
-  'I celebrated the little wins in private. Next year I’m telling my people.',
-]
-export const samplePosts: Post[] = entries.map((text, index) => ({ id: `sample-${index}`, text, category: (['Drop', 'Forgive', 'Confess'] as const)[index % 3] }))

@@ -12,7 +12,7 @@ type GeminiResult = {
 export async function moderateWallText(text: string): Promise<'SAFE' | 'UNSAFE' | null> {
   const key = process.env.GEMINI_API_KEY?.trim()
   if (!key) {
-    console.log('[wall] Gemini unavailable: missing configuration')
+    console.warn('event=gemini_moderation result=missing_config')
     return null
   }
   try {
@@ -28,7 +28,7 @@ export async function moderateWallText(text: string): Promise<'SAFE' | 'UNSAFE' 
       signal: AbortSignal.timeout(8000),
     })
     if (!response.ok) {
-      console.log('[wall] Gemini HTTP error', response.status)
+      console.warn(`event=gemini_moderation result=http_error status=${response.status}`)
       return null
     }
     const data: GeminiResult = await response.json()
@@ -37,9 +37,9 @@ export async function moderateWallText(text: string): Promise<'SAFE' | 'UNSAFE' 
     const verdict = candidate?.content?.parts?.filter(part => !part.thought).map(part => part.text).join('').trim().toUpperCase()
     if (verdict && /\bUNSAFE\b/.test(verdict)) return 'UNSAFE'
     if (verdict && /\bSAFE\b/.test(verdict)) return 'SAFE'
-    console.log('[wall] Gemini returned no usable verdict')
+    console.warn('event=gemini_moderation result=invalid_response')
   } catch {
-    console.log('[wall] Gemini request failed or timed out')
+    console.warn('event=gemini_moderation result=request_failed')
   }
   return null
 }
@@ -47,14 +47,14 @@ export async function moderateWallText(text: string): Promise<'SAFE' | 'UNSAFE' 
 export async function generateText(prompt: string, limit: number): Promise<string | null> {
   const key = process.env.GEMINI_API_KEY?.trim()
   if (!key) {
-    console.error('Gemini unavailable: GEMINI_API_KEY is not configured')
+    console.warn('event=gemini_generation result=missing_config')
     return null
   }
   let status: number | undefined
   try {
-    const response = await fetch(`${endpoint}?key=${encodeURIComponent(key)}`, {
+    const response = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: { temperature: 0.9, maxOutputTokens: 512 },
@@ -63,14 +63,12 @@ export async function generateText(prompt: string, limit: number): Promise<strin
       signal: AbortSignal.timeout(8000),
     })
     status = response.status
-    const raw = await response.text()
-    let data: GeminiResult
-    try {
-      data = JSON.parse(raw)
-    } catch {
-      throw new Error(response.ok ? 'Invalid Gemini response' : raw || response.statusText)
+    if (!response.ok) {
+      console.warn(`event=gemini_generation result=http_error status=${status}`)
+      return null
     }
-    if (!response.ok || data.error) throw new Error(data.error?.message || raw || response.statusText)
+    const data: GeminiResult = await response.json()
+    if (data.error) throw new Error('Invalid response')
     const candidate = data.candidates?.[0]
     const result = candidate?.content?.parts?.filter(part => !part.thought).map(part => part.text).join('')
     if (!result || (candidate?.finishReason && candidate.finishReason !== 'STOP')) {
@@ -79,9 +77,8 @@ export async function generateText(prompt: string, limit: number): Promise<strin
     const text = sanitizeText(result, 2048).replace(/\s+/g, ' ').replace(/^["“]|["”]$/g, '').trim()
     if (!text || text.length > limit || text.includes(key)) throw new Error('Unusable Gemini output')
     return text
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown request failure'
-    console.error(`Gemini ${status === undefined ? 'request failed' : 'HTTP ' + status}: ${message.replaceAll(key, '[redacted]').replaceAll(encodeURIComponent(key), '[redacted]')}`)
+  } catch {
+    console.warn(`event=gemini_generation result=${status === undefined ? 'request_failed' : 'invalid_response'} status=${status ?? 'none'}`)
     return null
   }
 }

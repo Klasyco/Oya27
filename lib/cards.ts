@@ -19,6 +19,10 @@ const legacyTitles = new Map([
   ['All of the above', 'Plot Twist Champion'],
 ])
 const legacyTitle = (survived: string) => legacyTitles.get(survived) ?? 'Ready for What’s Next'
+// r3 stores the generated title and packs the two fixed choices into one character.
+// These indexes are part of the link format. Keep them independent of UI ordering.
+const challenges = ['Sapa', 'NEPA', 'Heartbreak', 'School', 'Work', 'All of the above', 'Traffic', 'Family Pressure', 'Health', 'Business', 'Loss', 'Long Distance', 'Growing Up']
+const moods = ['Soft Life', 'Focus', 'Money', 'Peace', 'No Gree', 'Love', 'Health', 'Adventure', 'Faith', 'Discipline', 'Bold Moves', 'Rest', 'Gratitude', 'Legacy']
 export const wrappedText = (answers: string[]) => labels.map((label, i) => label + ': ' + answers[i]).join('\n')
 
 // Versioned, self-contained links work on another device without a short-link database.
@@ -30,7 +34,15 @@ function pack(card: Card): string[] {
   } else if (!card.from && card.theme === 'purple') {
     const values = card.text.split('\n').map((line, i) => line.slice(labels[i]?.length + 2))
     if (values.length === labels.length && wrappedText(values) === card.text) {
-      return [legacyTitle(values[2]) === card.title ? 'r1' : 'r2', ...values]
+      const [word, win, survived, song, energy] = values
+      if (legacyTitle(survived) === card.title) return ['r1', ...values]
+      if (wrappedTitle(survived, energy) === card.title) return ['r2', ...values]
+      const challenge = challenges.indexOf(survived)
+      const mood = moods.indexOf(energy)
+      if (challenge >= 0 && mood >= 0) {
+        return ['r3', String.fromCharCode(1 + challenge * 16 + mood), word, win, song, card.title]
+      }
+      return ['r2', ...values]
     }
   }
   // Preserve custom content from older links that does not match a built-in template.
@@ -54,6 +66,14 @@ function unpack(kind: Card['kind'], id: string) {
     const binary = atob(id.replaceAll('-', '+').replaceAll('_', '/'))
     const bytes = Uint8Array.from(binary, c => c.charCodeAt(0))
     const [version, ...data] = new TextDecoder('utf-8', { fatal: true }).decode(bytes).split('\0')
+    if (version === 'r3' && kind === 'wrapped' && data.length === 5) {
+      const [choices, word, win, song, title] = data
+      const code = choices.charCodeAt(0) - 1
+      const survived = challenges[Math.floor(code / 16)]
+      const energy = moods[code % 16]
+      if (choices.length !== 1 || !survived || !energy) return null
+      return { text: wrappedText([word, win, survived, song, energy]), theme: 'purple', from: '', title }
+    }
     if ((version === 'r1' || version === 'r2') && kind === 'wrapped' && data.length === labels.length) {
       const title = version === 'r1' ? legacyTitle(data[2]) : wrappedTitle(data[2], data[4])
       return { text: wrappedText(data), theme: 'purple', from: '', title }

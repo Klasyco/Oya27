@@ -7,7 +7,7 @@ import ShareButtons, { CardPreview } from '../components/ShareButtons'
 import { wrappedText, palettes, parseCard, type Card } from '../lib/cards'
 import { energyOptions, survivedOptions, wrappedTitle } from '../lib/wrapped'
 import { sanitizeText } from '../lib/sanitize'
-import { categories, spotKeys, spotTypes, type Category, type SpotType } from '../lib/community'
+import { categories, reportReasons, spotKeys, spotTypes, type Category, type SpotType } from '../lib/community'
 import { localWish, relationships, wishesByTone, wishOptions } from '../lib/wishes-cache'
 
 const surface = 'min-w-0 rounded-2xl border border-[#3d2e4c] bg-panel p-4 sm:p-6'
@@ -32,7 +32,7 @@ function SelectField({ label, name, options }: { label: string; name: string; op
 
 function Result({ card, fallback }: { card: Card | null; fallback: Card }) {
   return <section className={surface}>
-    <p className="mb-4 text-center text-sm font-semibold text-muted">{card ? 'Your card is ready' : 'Sample card · your preview appears here'}</p>
+    <p role="status" className="mb-4 text-center text-sm font-semibold text-muted">{card ? 'Your card is ready' : 'Card preview'}</p>
     <CardPreview card={card ?? fallback} />
     {card && <ShareButtons key={JSON.stringify(card)} card={card} />}
   </section>
@@ -138,7 +138,11 @@ export function Wrapped() {
     if (step < questions.length - 1) { move(step + 1); return }
     setBusy(true)
     const [word, win, survived, song, energy] = answers.map((answer, index) => sanitizeText(answer, index === 0 ? 25 : 75))
-    const title = await requestGeneration('wrapped-title', { survived, energy }) ?? wrappedTitle(survived, energy)
+    const generated = await requestGeneration('wrapped-title', { survived, energy })
+    // Legacy titles still decode old cards verbatim. Keep new offline titles within 3–5 words.
+    const offline = wrappedTitle(survived, energy)
+    const words = offline.split(/\s+/).length
+    const title = generated ?? (words >= 3 && words <= 5 ? offline : 'My Year in Full')
     setCard({ kind: 'wrapped', from: '', title, theme: 'purple', text: wrappedText([word, win, survived, song, energy]) })
     setBusy(false)
     celebrate()
@@ -177,8 +181,64 @@ function mergePosts(current: WallPost[], incoming: WallPost[]) {
   return [...unique.values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 100)
 }
 
+function ReportDialog({ target, id, onClose }: { target: 'post' | 'spot'; id: string; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [state, setState] = useState<'ready' | 'sending' | 'sent'>('ready')
+  const [error, setError] = useState('')
+  useEffect(() => { dialog.current?.showModal() }, [])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (state !== 'ready') return
+    const reason = new FormData(event.currentTarget).get('reason')
+    setState('sending')
+    setError('')
+    try {
+      const response = await fetch('/api/report', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target, id, reason }),
+      })
+      const data = await response.json()
+      if (response.ok && data.ok) { setState('sent'); return }
+      setError(data.error || 'Please try again.')
+    } catch {
+      setError('Couldn’t send your report. Please try again.')
+    }
+    setState('ready')
+  }
+
+  return <dialog ref={dialog} onClose={onClose} aria-labelledby="report-title"
+    className={`${surface} m-auto w-[calc(100%-2rem)] max-w-sm text-white backdrop:bg-black/75`}>
+    <h2 id="report-title" className="font-display text-xl font-bold">Report this {target}</h2>
+    <p role="status" className="text-sm empty:mt-0 mt-3">{state === 'sent' && 'Thanks. Your report was sent for review.'}</p>
+    {state !== 'sent' && <form id="report-form" onSubmit={submit}>
+        <label className={`${field} mt-4`}>Reason
+          <select className={control} required name="reason" defaultValue="" disabled={state === 'sending'}>
+            <option value="" disabled>Choose a reason</option>
+            {reportReasons.map(reason => <option key={reason}>{reason}</option>)}
+          </select>
+        </label>
+        {error && <p role="alert" className="mt-2 text-sm text-[#ffb2bd]">{error}</p>}
+      </form>}
+    <div className="mt-5 flex flex-wrap justify-end gap-2">
+      <button type="button" className={secondary} onClick={() => dialog.current?.close()}>{state === 'sent' ? 'Done' : 'Cancel'}</button>
+      {state !== 'sent' && <button form="report-form" className={primary} disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Send report'}</button>}
+    </div>
+  </dialog>
+}
+
 export function Wall() {
-  const [posts, setPosts] = useState<WallPost[]>([])
+  const [reportId, setReportId] = useState<string | null>(null)
+  const [{ posts, announcement }, setWall] = useState({ posts: [] as WallPost[], announcement: '' })
+  const pendingInserts = useRef<WallPost[] | null>(null)
+  const addPosts = useCallback((incoming: WallPost[], live = false) => {
+    setWall(current => {
+      const merged = mergePosts(current.posts, incoming)
+      const fresh = live && incoming.find(post =>
+        !current.posts.some(item => item.id === post.id) && merged.some(item => item.id === post.id))
+      return { posts: merged, announcement: fresh ? fresh.id : current.announcement }
+    })
+  }, [])
   const [feed, setFeed] = useState<'loading' | 'ready' | 'error'>('loading')
   const [category, setCategory] = useState<Category>('Drop')
   const [filter, setFilter] = useState<Category | 'All'>('All')
@@ -201,7 +261,7 @@ export function Wall() {
         const incoming = rows.map(wallPost).filter((post): post is WallPost => post !== null)
         if (rows.length && !incoming.length) throw new Error()
         if (signal.aborted) return
-        setPosts(current => mergePosts(current, incoming))
+        addPosts(incoming)
         setFeed('ready')
       } catch {
         if (!signal.aborted) setFeed(current => current === 'ready' ? current : 'error')
@@ -220,7 +280,10 @@ export function Wall() {
           .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'posts', filter: 'approved=eq.true' }, ({ new: row }) => {
             if (signal.aborted || row.approved !== true) return
             const post = wallPost(row)
-            if (post) setPosts(current => mergePosts(current, [post]))
+            if (!post) return
+            // An INSERT can arrive before our POST response identifies our own post.
+            if (pendingInserts.current) pendingInserts.current.push(post)
+            else addPosts([post], true)
           })
           .subscribe(state => {
             // Catch inserts between the initial GET and subscription, and after reconnects.
@@ -230,7 +293,7 @@ export function Wall() {
       }).catch(() => console.warn('[wall] Live updates unavailable'))
     }
     return () => { controller.abort(); disconnect?.() }
-  }, [])
+  }, [addPosts])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -239,11 +302,12 @@ export function Wall() {
     const content = text.trim()
     if (!content) { setError('Write something before posting.'); return }
     if (!categories.includes(category)) { setError('Choose a category before posting.'); return }
+    pendingInserts.current = []
     setBusy(true)
     try {
       const response = await fetch('/api/wall', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: content, category: category.toLowerCase() }),
+        body: JSON.stringify({ text: content, category: category.toLowerCase(), website: new FormData(event.currentTarget).get('website') }),
       })
       const data = await response.json()
       if (!response.ok || !data.ok) {
@@ -252,17 +316,20 @@ export function Wall() {
       }
       const post = wallPost(data.post)
       if (!post) throw new Error()
-      setPosts(current => mergePosts(current, [post]))
+      addPosts([post])
       setText('')
       setFilter('All')
       setStatus('Your anonymous post is on the wall.')
-      void import('canvas-confetti').then(({ default: confetti }) => confetti({
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) void import('canvas-confetti').then(({ default: confetti }) => confetti({
         particleCount: 32, spread: 58, origin: { y: 0.64 }, colors: ['#f5cb73', '#c9a6ff', '#fff2b9', '#de7cf1'],
         zIndex: 1000, disableForReducedMotion: true,
       })).catch(() => {})
     } catch {
       setError('Couldn’t share your post. Please try again.')
     } finally {
+      const inserts = pendingInserts.current
+      pendingInserts.current = null
+      if (inserts?.length) addPosts(inserts, true)
       setBusy(false)
     }
   }
@@ -274,12 +341,13 @@ export function Wall() {
   return <>
     <Heading eyebrow="LEAVE IT IN 2026" title="The Wall" description="What do you want to get off your chest before midnight?" icon={<MessageCircle size={17} />} />
     <form onSubmit={submit} className={surface}>
+      <input hidden name="website" tabIndex={-1} autoComplete="off" />
       <label className={field}>What are you leaving behind?<textarea className={`${control} block min-h-24 resize-y`} value={text} disabled={busy} maxLength={240} onChange={event => setText(event.target.value)} placeholder="I’m leaving behind…" /></label>
       <div className="mt-1 flex flex-wrap justify-between gap-2 text-sm text-muted"><span>Posts are anonymous. Leave out names and contact details.</span><span>{text.length}/240</span></div>
       <fieldset className="mt-4"><legend className={field}>Category</legend><div className="mt-2 flex flex-wrap gap-2">{categories.map(item => <button key={item} type="button" aria-pressed={category === item} className={`${secondary} ${category === item ? 'ring-2 ring-gold' : ''}`} onClick={() => setCategory(item)}>{item}</button>)}</div></fieldset>
       <button className={`${primary} mt-5`} disabled={busy}>{busy ? 'Posting…' : 'Post anonymously'} <ArrowRight size={16} /></button>
       {error && <p role="alert" className="mt-3 text-sm text-[#ffb2bd]">{error}</p>}
-      {status && <p role="status" className="mt-3 text-sm text-gold">{status}</p>}
+      <p role="status" className="mt-3 text-sm text-gold empty:mt-0">{status}</p>
     </form>
     <div className="mt-7 mb-4 flex flex-wrap items-center justify-between gap-3">
       <h2 className="font-display text-2xl font-bold">On the wall <span className="text-sm text-muted">({visible.length})</span></h2>
@@ -288,11 +356,18 @@ export function Wall() {
     {posts.length === 0 && <p role="status" className="text-sm text-muted">
       {feed === 'ready' ? 'The wall is quiet. Leave something in 2026.' : feed === 'error' ? 'Couldn’t load the wall. Please try again later.' : 'Loading posts…'}
     </p>}
-    <div className="columns-1 gap-4 sm:columns-2 lg:columns-3">{visible.map(post => <article key={post.id} className={`${surface} mb-4 break-inside-avoid`}>
+    <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+      {announcement && <span key={announcement}>New post on the wall</span>}
+    </div>
+    <div className="columns-1 gap-4 [overflow-anchor:none] sm:columns-2 lg:columns-3">{visible.map(post => <article key={post.id} className={`${surface} mb-4 break-inside-avoid`}>
       <span className="rounded-full border px-2.5 py-1 text-[12px] font-semibold" style={{ color: colors[post.category], borderColor: `${colors[post.category]}66` }}>{post.category}</span>
       <p className="mt-3 text-sm leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">{post.text}</p>
-      <p className="mt-3 text-sm text-muted">Anonymous</p>
+      <div className="mt-1 flex items-center justify-between text-sm text-muted">
+        Anonymous
+        <button type="button" className="min-h-11 px-2 text-xs underline-offset-4 hover:text-gold hover:underline" onClick={() => setReportId(post.id)}>Report</button>
+      </div>
     </article>)}</div>
+    {reportId && <ReportDialog target="post" id={reportId} onClose={() => setReportId(null)} />}
   </>
 }
 
@@ -312,28 +387,44 @@ type Spot = {
 }
 type Coordinates = { lat: number; lng: number; recenter?: boolean; label?: string }
 
-function MapCanvas({ spots, coords, onPick }: {
+function MapCanvas({ spots, coords, onPick, onEdit }: {
+  onEdit: (spot: Spot) => void
   spots: Spot[] | null
   coords: Coordinates | null
   onPick: (value: Coordinates) => void
 }) {
   const node = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<{ instance: LeafletMap; L: typeof import('leaflet') } | null>(null)
-  const [tilesFailed, setTilesFailed] = useState(false)
+  const tiles = useRef<import('leaflet').TileLayer | null>(null)
+  const [tileState, setTileState] = useState<'loading' | 'ready' | 'failed'>('loading')
   useEffect(() => {
     let alive = true
     let instance: LeafletMap | undefined
     void import('leaflet').then(L => {
       if (!alive || !node.current) return
-      instance = L.map(node.current, { scrollWheelZoom: false }).setView([9.0820, 8.6753], 6)
+      const motion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      instance = L.map(node.current, {
+        scrollWheelZoom: false, zoomAnimation: motion, fadeAnimation: motion, markerZoomAnimation: motion, inertia: motion,
+      }).setView([9.0820, 8.6753], 6)
       instance.on('click', event => {
         const { lat, lng } = event.latlng.wrap()
         if (Math.abs(lat) <= 90) onPick({ lat, lng })
       })
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom: 19 }).on('tileerror', () => { if (alive) setTilesFailed(true) }).addTo(instance)
+      const failedTiles = new Set<HTMLElement>()
+      const layer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        maxZoom: 19,
+      })
+      function updateTiles() {
+        if (alive) setTileState(failedTiles.size ? 'failed' : layer.isLoading() ? 'loading' : 'ready')
+      }
+      layer.on('loading load', updateTiles)
+      layer.on('tileerror', event => { failedTiles.add(event.tile); updateTiles() })
+      layer.on('tileunload', event => { if (failedTiles.delete(event.tile)) updateTiles() })
+      tiles.current = layer.addTo(instance)
       setMap({ instance, L })
-    }).catch(() => { if (alive) setTilesFailed(true) })
-    return () => { alive = false; instance?.remove() }
+    }).catch(() => { if (alive) setTileState('failed') })
+    return () => { alive = false; tiles.current = null; instance?.remove() }
   }, [onPick])
 
   useEffect(() => {
@@ -343,6 +434,16 @@ function MapCanvas({ spots, coords, onPick }: {
     for (const spot of spots) {
       const label = document.createElement('span')
       label.textContent = [spot.name, spot.area, spot.start_time].filter(Boolean).join(' · ')
+      const edit = document.createElement('a')
+      edit.href = '#submit-place'
+      edit.className = 'flex min-h-11 items-center underline'
+      edit.textContent = 'Suggest edit / report'
+      edit.onclick = event => {
+        event.preventDefault()
+        instance.closePopup()
+        onEdit(spot)
+      }
+      label.append(edit)
       const pin = document.createElement('div')
       pin.style.cssText = 'width:22px;height:22px;border:2px solid white;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px #0008'
       pin.style.backgroundColor = spotColors[spot.type]
@@ -350,19 +451,23 @@ function MapCanvas({ spots, coords, onPick }: {
       L.marker([spot.lat, spot.lng], { icon, title: spot.name }).bindPopup(label).addTo(pins)
     }
     return () => { pins.remove() }
-  }, [map, spots])
+  }, [map, spots, onEdit])
 
   useEffect(() => {
     if (!map || !coords) return
     const { lat, lng } = coords
-    if (coords.recenter) map.instance.setView([lat, lng], Math.max(15, map.instance.getZoom()))
+    if (coords.recenter) map.instance.setView([lat, lng], Math.max(15, map.instance.getZoom()), { animate: false })
     const marker = map.L.circleMarker([lat, lng], { color: 'white', fillColor: '#171020', fillOpacity: 1, radius: 8, interactive: false }).addTo(map.instance)
     return () => { marker.remove() }
   }, [map, coords])
 
-  return <div>
+  return <div className="relative min-w-0">
     <div ref={node} aria-label="Map of Nigeria and West Africa" className="isolate h-[340px] overflow-hidden rounded-xl border border-[#52405d] !bg-[#241c35] sm:h-[440px] [&_.leaflet-tile-pane]:brightness-[.79] [&_.leaflet-tile-pane]:saturate-[.68]" />
-    {tilesFailed && <p role="status" className="mt-2 text-sm text-gold">Map tiles couldn’t load. Please try again later.</p>}
+    {tileState === 'loading' && <p role="status" className="pointer-events-none absolute top-3 right-3 rounded-lg bg-ink/95 px-3 py-2 text-sm text-gold">Loading map…</p>}
+    {tileState === 'failed' && <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gold/30 bg-panel p-3 text-sm">
+      <p className="min-w-0 flex-1 basis-44">Map couldn’t load fully. You can still search or use your current location.</p>
+      {tiles.current && <button type="button" className={secondary} onClick={() => tiles.current?.redraw()}>Retry map</button>}
+    </div>}
   </div>
 }
 
@@ -492,13 +597,21 @@ function AddressSearch({ spots, onPick }: {
       setRecent(previous => [...places, ...previous.filter(p => !places.some(item => item.label === p.label))].slice(0, 25))
       setMessage(places.length ? '' : 'No matches found. Try a landmark + city, tap the map, or use your current location.')
     } catch {
-      setMessage('Search is temporarily unavailable. Tap the map or use your current location.')
+      if (!controller.signal.aborted) setMessage('Search is busy — tap the map or use your current location.')
     } finally {
       pending.current = null
       setSearching(false)
     }
   }
-  return <div className="min-w-0 sm:col-span-2">
+  return <div className="min-w-0 sm:col-span-2" onKeyDown={event => {
+    if (event.key !== 'Escape' || (!results.length && !message && !searching && !suggest)) return
+    event.preventDefault()
+    pending.current?.abort()
+    setSuggest(false)
+    setResults([])
+    setMessage('')
+    event.currentTarget.querySelector('input')?.focus({ preventScroll: true })
+  }}>
     <label className={field} htmlFor="place-search">Search for a place or address</label>
     <div className="flex items-end gap-2">
       <input id="place-search" type="search" autoComplete="off" maxLength={160} readOnly={searching}
@@ -514,7 +627,8 @@ function AddressSearch({ spots, onPick }: {
         {searching ? 'Searching…' : 'Search'}
       </button>
     </div>
-    {message && <p role="status" className="mt-2 text-sm text-muted">{message}</p>}
+    <p role="status" className="mt-2 text-sm text-muted empty:mt-0">{message}</p>
+    <p role="status" className="sr-only">{results.length > 0 && `${results.length} search results available`}</p>
     {!searching && results.length > 0 && <ul className="mt-2 divide-y divide-white/10 rounded-lg border border-white/10">
       {results.map(({ label, lat, lng }, index) => <li key={index}>
         <button type="button" className="min-h-11 w-full px-3 py-2 text-left text-sm hover:bg-white/10"
@@ -526,10 +640,14 @@ function AddressSearch({ spots, onPick }: {
 }
 
 export function CommunityMap() {
+  const placeForm = useRef<HTMLFormElement>(null)
+  const [editing, setEditing] = useState<Spot | null>(null)
+  const [reporting, setReporting] = useState(false)
   const [spots, setSpots] = useState<Spot[] | null>(null)
   const [filter, setFilter] = useState<SpotType | 'all'>('all')
   const visibleSpots = useMemo(() => !spots || filter === 'all' ? spots : spots.filter(spot => spot.type === filter), [spots, filter])
   const [loadFailed, setLoadFailed] = useState(false)
+  const isEmpty = !loadFailed && spots?.length === 0
   const [coords, setCoords] = useState<Coordinates | null>(null)
   const [locating, setLocating] = useState(false)
   const locationRequest = useRef(0)
@@ -563,6 +681,19 @@ export function CommunityMap() {
     setError('')
     setStatus('')
   }, [])
+
+  const suggestEdit = useCallback((spot: Spot) => {
+    const form = placeForm.current
+    if (!form || busy) return
+    for (const [key, value] of Object.entries({ name: spot.name, area: spot.area, type: spot.type, time: spot.start_time })) {
+      const input = form.elements.namedItem(key)
+      if (input instanceof HTMLInputElement || input instanceof HTMLSelectElement) input.value = value ?? ''
+    }
+    pickLocation({ lat: spot.lat, lng: spot.lng })
+    setEditing(spot)
+    form.focus({ preventScroll: true })
+    form.scrollIntoView({ block: 'start' })
+  }, [pickLocation, busy])
 
   function requestCurrentLocation() {
     setStatus('')
@@ -603,7 +734,7 @@ export function CommunityMap() {
     try {
       const response = await fetch('/api/spots', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, area, type: values.type, lat: coords.lat, lng: coords.lng, start_time: values.time }),
+        body: JSON.stringify({ name, area, type: values.type, lat: coords.lat, lng: coords.lng, start_time: values.time, website: values.website, editOf: editing ? String(editing.id) : undefined }),
       })
       const data = await response.json()
       if (!response.ok || !data.ok) {
@@ -611,6 +742,7 @@ export function CommunityMap() {
         return
       }
       form.reset()
+      setEditing(null)
       setCoords(null)
       setStatus("Submitted! We'll review it shortly.")
     } catch {
@@ -628,22 +760,41 @@ export function CommunityMap() {
       </button>)}
     </div>
     <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
-      <MapCanvas spots={visibleSpots} coords={coords} onPick={pickLocation} />
+      <MapCanvas spots={visibleSpots} coords={coords} onPick={pickLocation} onEdit={suggestEdit} />
       <section className={`${surface} min-h-[220px] lg:max-h-[440px] lg:overflow-y-auto`}>
-        <h2 className="font-display text-xl font-bold">Places to go</h2>
+        {!isEmpty && <h2 className="font-display text-xl font-bold">Places to go</h2>}
         {loadFailed ? <div role="alert" className="mt-2 text-sm">
           Couldn’t load places. <button className="text-gold underline" onClick={() => setLoadFailed(false)}>Try again</button>
         </div> : !spots ? <p role="status" className="mt-2 text-sm text-muted">Loading places…</p>
-          : spots.length === 0 ? <p className="mt-2 text-sm text-muted">No events are listed yet. You can still look around the map.</p>
+          : isEmpty ? <div className="flex h-full flex-col items-center justify-center py-3 text-center">
+            <MapPin aria-hidden="true" className="mb-3 size-10 rounded-full bg-gold/10 p-2 text-gold" />
+            <h2 className="font-display text-2xl font-bold">No crossover spots yet</h2>
+            <p className="mt-2 max-w-[36ch] text-sm leading-relaxed text-muted">
+              Know a real church crossover, fireworks spot, or party? Add it below — we review and approve real spots.
+            </p>
+            <a className={`${primary} mt-5`} href="#submit-place">Add a spot <ArrowRight size={16} className="rotate-90" aria-hidden="true" /></a>
+          </div>
           : <>
             {visibleSpots?.length === 0 && <p role="status" className="mt-2 text-sm text-muted">No places match this filter yet.</p>}
             <ul className="divide-y divide-white/10">{spots.map(spot => <SpotRow key={spot.id} spot={spot} hidden={filter !== 'all' && spot.type !== filter} />)}</ul>
           </>}
       </section>
     </div>
-    <form onSubmit={submit} className={`${surface} mt-5`}>
-      <h2 className="font-display text-2xl font-bold">Submit a place</h2>
-      <p className="mt-1 text-sm text-muted">Choose a search result, tap the map or use your current location. We review each place before it appears on the map.</p>
+    <form ref={placeForm} id="submit-place" tabIndex={-1} onSubmit={submit} className={`${surface} mt-5 scroll-mt-4 ${isEmpty ? 'ring-1 ring-gold/60' : ''}`}>
+      <input hidden name="website" tabIndex={-1} autoComplete="off" />
+      <h2 className={`font-display text-2xl font-bold ${isEmpty ? 'text-gold' : ''}`}>Submit a place</h2>
+      {editing ? <div className="mt-1 text-sm text-muted">
+        <p>Suggested changes stay pending until we approve them. The current listing stays visible.</p>
+        <button type="button" className="mr-5 min-h-11 text-gold underline" disabled={busy} onClick={() => setReporting(true)}>Report this spot</button>
+        <button type="button" className="min-h-11 underline" disabled={busy} onClick={() => {
+          placeForm.current?.reset()
+          locationRequest.current++
+          setLocating(false)
+          setCoords(null)
+          setEditing(null)
+          setError('')
+        }}>Cancel edit</button>
+      </div> : <p className="mt-1 text-sm text-muted">Choose a search result, tap the map or use your current location. We review each place before it appears on the map.</p>}
       <fieldset disabled={busy} className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className={field}>Event or location name<input className={control} required name="name" maxLength={70} /></label>
         <label className={field}>Place or city<input className={control} required name="area" maxLength={50} /></label>
@@ -663,8 +814,9 @@ export function CommunityMap() {
       </fieldset>
       <button disabled={busy || locating} className={`${primary} mt-4`}>{busy ? 'Submitting…' : 'Submit for review'}</button>
       {error && <p role="alert" className="mt-3 text-sm text-[#ffb2bd]">{error}</p>}
-      {status && <p role="status" className="mt-3 text-sm text-gold">{status}</p>}
+      <p role="status" className="mt-3 text-sm text-gold empty:mt-0">{status}</p>
     </form>
+    {editing && reporting && <ReportDialog target="spot" id={String(editing.id)} onClose={() => setReporting(false)} />}
   </>
 }
 
@@ -753,7 +905,7 @@ export function Dev() {
             ? 'Celebration preview played (reduced motion).'
             : 'Celebration preview played.')
         }}><Play size={16} aria-hidden="true" /> Test celebration</button>
-        {previewMessage && <p className="mt-2 text-sm text-muted" role="status">{previewMessage}</p>}
+        <p className="mt-2 text-sm text-muted empty:mt-0" role="status">{previewMessage}</p>
         {canWatch && <CelebrationVideo />}
         <a className="mt-3 flex min-h-11 items-center gap-2 text-sm font-semibold text-gold" href="/api/countdown" target="_blank" rel="noreferrer">View countdown API <ArrowUpRight size={16} /></a>
       </section>

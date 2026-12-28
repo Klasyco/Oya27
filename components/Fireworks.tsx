@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import CelebrationVideo from './CelebrationVideo'
 
 export function celebrate() {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -8,12 +9,30 @@ export function celebrate() {
 }
 
 export default function Fireworks({ active }: { active: boolean }) {
+  const [effect, setEffect] = useState<HTMLScriptElement | null>()
+  const [finished, setFinished] = useState(false)
+
   useEffect(() => {
-    if (!active || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    celebrate()
-    const loop = window.setInterval(celebrate, 1100)
-    const end = window.setTimeout(() => window.clearInterval(loop), 14500)
-    return () => { window.clearInterval(loop); window.clearTimeout(end) }
-  }, [active])
-  return null
+    const script = document.createElement('script')
+    script.dataset.effectsOnly = ''
+    script.src = '/widget.js'
+    script.onload = () => setEffect(script)
+    script.onerror = () => setEffect(null)
+    script.addEventListener('oya27:celebration-end', () => setFinished(true))
+    document.body.append(script)
+    return () => {
+      script.onload = script.onerror = null
+      script.remove()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!active || effect === undefined) return
+    if (effect) effect.dispatchEvent(new Event('oya27:celebrate'))
+    else {
+      celebrate()
+      setFinished(true)
+    }
+  }, [active, effect])
+  return active && finished ? <CelebrationVideo /> : null
 }

@@ -1,40 +1,47 @@
+import { observe } from '../../../lib/api-log'
+import { createLimiter } from '../../../lib/abuse'
+
 type Result = { lat: number; lng: number; displayName: string }
 
-const requests = new Map<string, number[]>()
+const reserve = createLimiter('geocode', 5, 10_000)
 const cache = new Map<string, { expires: number; results: Result[] }>()
 let nextSearch = 0
-const unavailable = 'Search is temporarily unavailable. Tap the map or use your current location.'
+const unavailable = 'Search is busy — tap the map or use your current location.'
+const pending = new Map<string, Promise<Response>>()
 
-function rateLimited(request: Request) {
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || request.headers.get('x-real-ip') || 'local'
-  const now = Date.now()
-  const recent = (requests.get(ip) ?? []).filter(time => time > now - 10000)
-  if (recent.length >= 5) return true
-  // Keep the oldest active entry first, and bound memory even under heavy traffic.
-  requests.delete(ip)
-  if (requests.size >= 5000) requests.delete(requests.keys().next().value!)
-  requests.set(ip, [...recent, now])
-  return false
-}
+export const GET = observe('geocode', searchPlaces)
 
-export async function GET(request: Request) {
+async function searchPlaces(request: Request) {
   const params = new URL(request.url).searchParams
   const q = params.get('q')?.trim() ?? ''
   const city = params.get('city')?.trim() ?? ''
   if (q.length < 2 || q.length > 160 || city.length > 50) {
     return Response.json({ error: 'Enter a place with 2–160 characters and a city of up to 50 characters.' }, { status: 400 })
   }
-  if (rateLimited(request)) {
-    return Response.json({ error: 'Too many searches. Please wait 10 seconds and try again.' }, {
+  if (!await reserve(request)) {
+    return Response.json({ error: unavailable }, {
       status: 429, headers: { 'Retry-After': '10' },
     })
   }
 
-  const query = [q, city].filter(Boolean).join(' ')
+  const query = [q, city].filter(Boolean).join(' ').replace(/\s+/g, ' ')
   const key = query.toLowerCase()
+  for (const [entry, value] of cache) {
+    if (value.expires <= Date.now()) cache.delete(entry)
+  }
   const hit = cache.get(key)
-  if (hit && hit.expires > Date.now()) return Response.json({ results: hit.results })
+  if (hit) return Response.json({ results: hit.results })
 
+  // Let overlapping searches share a single upstream request, including its cooldown.
+  let search = pending.get(key)
+  if (!search) {
+    search = lookup(query, key).finally(() => pending.delete(key))
+    pending.set(key, search)
+  }
+  return (await search).clone()
+}
+
+async function lookup(query: string, key: string) {
   // Space upstream requests across all IPs on this instance, including fallback searches.
   const wait = nextSearch - Date.now()
   if (wait > 0 && wait <= 1100) await new Promise(resolve => setTimeout(resolve, wait + 10))
@@ -67,7 +74,7 @@ export async function GET(request: Request) {
     }
     if (rows.length && !results.length) return Response.json({ error: unavailable }, { status: 502 })
     if (cache.size >= 200) cache.delete(cache.keys().next().value!)
-    cache.set(key, { results, expires: Date.now() + 3600000 })
+    cache.set(key, { results, expires: Date.now() + (results.length ? 5 : 1) * 60_000 })
     return Response.json({ results })
   } catch {
     return Response.json({ error: unavailable }, { status: 502 })

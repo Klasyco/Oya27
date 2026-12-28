@@ -8,7 +8,7 @@ const pending = new Map<string, Promise<string | null>>()
 const hour = 60 * 60 * 1000
 
 function result(text: string, source: 'cache' | 'gemini' | 'fallback') {
-  console.log(`WISH_SOURCE=${source}`)
+  console.log(`event=wish_generation WISH_SOURCE=${source}`)
   return Response.json({ text, source }, { headers: { 'Cache-Control': 'no-store' } })
 }
 

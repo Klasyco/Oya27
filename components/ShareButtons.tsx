@@ -51,10 +51,10 @@ async function canvasImage(card: Card) {
 
 export function CardPreview({ card }: { card: Card }) {
   const palette = palettes[card.theme]
-  return <div className={`relative mx-auto grid w-full max-w-[340px] place-items-center rounded-2xl border p-3 shadow-xl ${card.kind === 'wish' ? 'min-h-[370px]' : 'min-h-[460px]'}`} style={{ background: palette.paper, borderColor: `${palette.accent}66`, color: palette.accent }}>
-    <div className="flex h-full w-full flex-col items-center justify-center rounded-xl border px-4 py-5 text-center" style={{ borderColor: `${palette.accent}50` }}>
+  return <div className={`relative mx-auto grid w-full max-w-[340px] grid-cols-1 place-items-center rounded-2xl border p-3 shadow-xl ${card.kind === 'wish' ? 'min-h-[370px]' : 'min-h-[460px]'}`} style={{ background: palette.paper, borderColor: `${palette.accent}66`, color: palette.accent }}>
+    <div className="flex h-full w-full min-w-0 flex-col items-center justify-center rounded-xl border px-4 py-5 text-center" style={{ borderColor: `${palette.accent}50` }}>
       <p className="mt-2 text-[12px] font-bold tracking-[0.17em]">OYA27 · {cardLabel(card.kind)}</p>
-      <h2 className="mt-5 font-display text-3xl leading-tight font-bold break-words [overflow-wrap:anywhere]">{card.title}</h2>
+      <h2 className="mt-5 max-w-full font-display text-3xl leading-tight font-bold wrap-anywhere">{card.title}</h2>
       <p className="mt-3 text-sm leading-relaxed whitespace-pre-line text-[#fff5ff] [overflow-wrap:anywhere]">{card.text}</p>
       {card.from && <p className="mt-4 text-sm font-bold [overflow-wrap:anywhere]">From {card.from}</p>}
     </div>

@@ -20,6 +20,6 @@ export async function POST(request: Request) {
   const valid = words.length >= 3 && words.length <= 5 && words.every(word => /[\p{L}\p{N}]/u.test(word))
   const title = generated && valid ? generated : fallbackWrappedTitle(survived, energy)
   const source = valid ? 'gemini' : 'fallback'
-  console.log(`WRAPPED_TITLE_SOURCE=${source}`)
+  console.log(`event=wrapped_title WRAPPED_TITLE_SOURCE=${source}`)
   return Response.json({ title, source }, { headers: { 'Cache-Control': 'no-store' } })
 }

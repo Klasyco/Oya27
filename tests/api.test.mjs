@@ -86,9 +86,32 @@ test('a Wrapped ID renders the same PNG as the original title and answers', asyn
   const [shared, original] = await Promise.all([new URL(sharedImage).search, '?' + params].map(async query => {
     const response = await fetch(new URL('/api/og/wrapped' + query, origin))
     assert.equal(response.status, 200)
-    return Buffer.from(await response.arrayBuffer())
+    const png = Buffer.from(await response.arrayBuffer())
+    assert.match(response.headers.get('content-type'), /^image\/png/)
+    assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a')
+    assert.equal(png.readUInt32BE(16), 1080)
+    assert.equal(png.readUInt32BE(20), 1920)
+    assert.equal(png.subarray(-8, -4).toString(), 'IEND')
+    return png
   }))
   assert.ok(shared.equals(original))
+})
+
+test('all 22 card backgrounds serve real JPEGs', async () => {
+  const names = [
+    'gold-fireworks', 'purple-skyline', 'church-crossover', 'owambe-gold', 'green-naija', 'purple-neon',
+    'wrapped-gold', 'wrapped-purple', 'wrapped-survivor', 'sunset', 'emerald', 'midnight-blue', 'rose-gold',
+    'royal-purple', 'beach-fireworks', 'rooftop-lights', 'concert-stage', 'vigil-candlelight', 'afro-luxury',
+    'wrapped-midnight', 'wrapped-rose', 'wrapped-emerald',
+  ]
+  for (const [index, name] of names.entries()) {
+    const path = `/cards/bg${index + 1}-${name}.jpg`
+    const response = await fetch(new URL(path, origin))
+    assert.equal(response.status, 200, path)
+    const jpeg = Buffer.from(await response.arrayBuffer())
+    assert.equal(jpeg.toString('hex', 0, 2), 'ffd8', path)
+    assert.equal(jpeg.subarray(-2).toString('hex'), 'ffd9', path)
+  }
 })
 
 test('countdown reports seconds until midnight in UTC+1', async () => {
