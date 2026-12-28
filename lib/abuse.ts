@@ -24,7 +24,7 @@ export async function browserToken(scope: Scope) {
   return id
 }
 
-export function honeypotFilled(scope: 'wall' | 'spots', value: unknown) {
+export function honeypotFilled(scope: 'wall' | 'spots' | 'report', value: unknown) {
   if (value == null || value === '') return false
   console.warn('[abuse]', scope, 'reason=honeypot')
   return true

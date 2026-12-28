@@ -190,13 +190,13 @@ function ReportDialog({ target, id, onClose }: { target: 'post' | 'spot'; id: st
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (state !== 'ready') return
-    const reason = new FormData(event.currentTarget).get('reason')
+    const form = new FormData(event.currentTarget)
     setState('sending')
     setError('')
     try {
       const response = await fetch('/api/report', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ target, id, reason }),
+        body: JSON.stringify({ target, id, reason: form.get('reason'), website: form.get('website') }),
       })
       const data = await response.json()
       if (response.ok && data.ok) { setState('sent'); return }
@@ -212,6 +212,7 @@ function ReportDialog({ target, id, onClose }: { target: 'post' | 'spot'; id: st
     <h2 id="report-title" className="font-display text-xl font-bold">Report this {target}</h2>
     <p role="status" className="text-sm empty:mt-0 mt-3">{state === 'sent' && 'Thanks. Your report was sent for review.'}</p>
     {state !== 'sent' && <form id="report-form" onSubmit={submit}>
+        <input hidden name="website" tabIndex={-1} autoComplete="off" />
         <label className={`${field} mt-4`}>Reason
           <select className={control} required name="reason" defaultValue="" disabled={state === 'sending'}>
             <option value="" disabled>Choose a reason</option>
