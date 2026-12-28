@@ -12,13 +12,19 @@ const fields = [
   ['energy', '2027 ENERGY'],
 ] as const
 
-function backgroundFor(survived: string, energy: string) {
-  const mood = energy.toLowerCase()
-  if (mood === 'no gree' || ['all of the above', 'sapa', 'nepa', 'heartbreak'].includes(survived.toLowerCase())) {
-    return 'bg9-wrapped-survivor.jpg'
-  }
-  if (mood === 'focus' || mood === 'peace') return 'bg8-wrapped-purple.jpg'
-  return 'bg7-wrapped-gold.jpg'
+function backgroundsFor(survived: string, energy: string) {
+  const gold = 'bg7-wrapped-gold.jpg'
+  const purple = 'bg8-wrapped-purple.jpg'
+  const mood = energy.toLowerCase().replace(/-/g, ' ')
+  const challenge = survived.toLowerCase()
+  const survivor = ['all of the above', 'survivor', 'sapa', 'nepa', 'nepe', 'heartbreak', 'no gree']
+  if (survivor.includes(challenge) || survivor.includes(mood)) return ['bg9-wrapped-survivor.jpg']
+  if (['midnight', 'focus'].includes(mood)) return ['bg20-wrapped-midnight.jpg', purple]
+  if (['love', 'rose', 'gratitude'].includes(mood)) return ['bg21-wrapped-rose.jpg', gold]
+  if (['health', 'discipline', 'legacy'].includes(mood)) return ['bg22-wrapped-emerald.jpg', gold]
+  if (['purple', 'peace'].includes(mood)) return [purple]
+  if (challenge === 'health') return ['bg22-wrapped-emerald.jpg', gold]
+  return [gold]
 }
 
 async function loadBackground(file: string) {
@@ -58,7 +64,8 @@ export async function GET(request: Request) {
 
   const survived = answers.find(row => row.key === 'survived')?.value ?? ''
   const energy = answers.find(row => row.key === 'energy')?.value ?? ''
-  const background = await loadBackground(backgroundFor(survived, energy))
+  const [primary, fallback] = backgroundsFor(survived, energy)
+  const background = await loadBackground(primary) ?? (fallback ? await loadBackground(fallback) : null)
   const gold = '#f5cb73'
   return png(
     <div style={{ display: 'flex', flexDirection: 'column', width: 1080, height: 1920, backgroundColor: '#070510', backgroundImage: 'radial-gradient(ellipse at 50% 0%, #28133b, #070510 72%)', overflow: 'hidden' }}>

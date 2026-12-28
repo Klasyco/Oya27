@@ -1,5 +1,6 @@
 import { clean, Lines, png, Watermark } from '../../../../lib/og'
 import { enforceRateLimit } from '../../../../lib/rate-limit'
+import { palettes, wishTemplate, type WishTemplate } from '../../../../lib/wish-templates'
 
 export const runtime = 'edge'
 
@@ -9,13 +10,23 @@ const themes = {
   'green-naija': { base: '#041713', glow: '#07543b', accent: '#ffda88', rule: '#48bb88' },
 }
 
-const backgrounds = {
+const backgrounds: Record<WishTemplate, string> = {
   gold: 'bg1-gold-fireworks.jpg',
   purple: 'bg2-purple-skyline.jpg',
   church: 'bg3-church-crossover.jpg',
   owambe: 'bg4-owambe-gold.jpg',
   'green-naija': 'bg5-green-naija.jpg',
   'purple-neon': 'bg6-purple-neon.jpg',
+  sunset: 'bg10-sunset.jpg',
+  emerald: 'bg11-emerald.jpg',
+  'midnight-blue': 'bg12-midnight-blue.jpg',
+  'rose-gold': 'bg13-rose-gold.jpg',
+  'royal-purple': 'bg14-royal-purple.jpg',
+  beach: 'bg15-beach-fireworks.jpg',
+  rooftop: 'bg16-rooftop-lights.jpg',
+  concert: 'bg17-concert-stage.jpg',
+  vigil: 'bg18-vigil-candlelight.jpg',
+  'afro-luxury': 'bg19-afro-luxury.jpg',
 }
 
 async function loadBackground(file: string) {
@@ -46,13 +57,12 @@ export async function GET(request: Request) {
   const text = clean(params.get('text'), 240)
   if (!from || !to || !text) return Response.json({ error: 'Provide from, to and text.' }, { status: 400 })
 
-  const requested = params.get('template')
-  const template = requested === 'green' ? 'green-naija' : requested
-  const file = template && Object.hasOwn(backgrounds, template)
-    ? backgrounds[template as keyof typeof backgrounds] : backgrounds.gold
-  const background = await loadBackground(file)
-  const theme = template === 'purple' || template === 'purple-neon' ? themes.purple
-    : template === 'green-naija' ? themes['green-naija'] : themes.gold
+  const template = wishTemplate(params.get('template'))
+  const background = await loadBackground(backgrounds[template])
+  const palette = palettes[template]
+  const theme = template === 'gold' || template === 'purple' || template === 'green-naija'
+    ? themes[template]
+    : { base: palette.paper, glow: palette.ink, accent: palette.accent, rule: palette.accent + '80' }
   const size = text.length <= 80 ? 64 : text.length <= 140 ? 52 : text.length <= 200 ? 42 : 34
 
   return png(

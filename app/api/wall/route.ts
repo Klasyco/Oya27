@@ -1,8 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { moderateWallText } from '../../../lib/gemini'
+import { categories } from '../../../lib/community'
 
 const fields = 'id,text,category,created_at'
-const categories = new Set(['confess', 'forgive', 'drop'])
+const allowedCategories = new Set(categories.map(category => category.toLowerCase()))
 const rejected = "That post can't be shared. Try expressing it differently."
 const unavailable = 'The Wall is temporarily unavailable. Please try again later.'
 const phone = /\+?\p{Nd}(?:[\s().\p{Pd}]*\p{Nd}){9}/u
@@ -75,7 +76,7 @@ export async function POST(request: Request) {
   const text = body.text.trim()
   const { category } = body
   if (!text || Array.from(text).length > 240) return failure(400, 'Enter a post of 1 to 240 characters.')
-  if (!categories.has(category)) return failure(400, 'Choose confess, forgive or drop.')
+  if (!allowedCategories.has(category)) return failure(400, 'Choose a valid Wall category.')
   const normalized = text.normalize('NFKC').replace(/\p{Cf}/gu, '')
   if (!normalized.trim()) return failure(400, 'Enter a post of 1 to 240 characters.')
   if (phone.test(normalized)) return failure(400, 'Please remove phone numbers before posting.')

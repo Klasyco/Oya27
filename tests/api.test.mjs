@@ -11,6 +11,8 @@ const wishPreview = site + '/api/og/wish?from=Oya27&to=You&text=Happy%20New%20Ye
 const wrappedPreview = site + '/api/og/wrapped?title=My%202026%20Wrapped&word=Growth&win=Biggest%20win&survived=All%20of%20the%20above&song=My%20song&energy=Money'
 const id = Buffer.from(['r1', 'Growth', 'My first flat', 'Work', 'Essence', 'Peace'].join('\0')).toString('base64url')
 const sharedImage = site + '/api/og/wrapped?id=' + id
+const legacyId = Buffer.from(['r1', 'Hope', 'My flat', 'A big change', 'Essence', 'Confidence'].join('\0')).toString('base64url')
+const expandedId = Buffer.from(['r2', 'Hope', 'My flat', 'Business', 'Essence', 'Bold Moves'].join('\0')).toString('base64url')
 const titles = {
   '/': 'Oya27 · New Year Countdown',
   '/map': 'Crossover Map · Oya27',
@@ -26,6 +28,8 @@ for (const [path, image, height, alt, canonical = path] of [
   ['/wish', wishPreview, 1350, 'Happy New Year 2027 from Oya27'],
   ['/wrapped', wrappedPreview, 1920, 'My 2026 Wrapped'],
   ['/wrapped?id=' + id, sharedImage, 1920, 'Out of Office, In My Era'],
+  ['/wrapped?id=' + legacyId, site + '/api/og/wrapped?id=' + legacyId, 1920, 'Ready for What’s Next'],
+  ['/wrapped?id=' + expandedId, site + '/api/og/wrapped?id=' + expandedId, 1920, 'Building My Own Empire'],
   ['/wrapped?id=' + id + '&title=Custom', sharedImage + '&title=Custom', 1920, 'Custom'],
   ['/wrapped?title=Out+of+Office%2C+In+My+Era&id=' + id, sharedImage, 1920, 'Out of Office, In My Era', '/wrapped?id=' + id],
   ['/wrapped?id=invalid', wrappedPreview, 1920, 'My 2026 Wrapped', '/wrapped'],

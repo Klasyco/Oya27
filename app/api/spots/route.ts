@@ -1,7 +1,6 @@
 import { supabaseDiagnostics } from '../../../lib/supabase'
+import { spotTypes } from '../../../lib/community'
 import { failure, withDatabase } from './responses'
-
-const types = ['church', 'club', 'fireworks', 'other']
 
 export async function GET() {
   return withDatabase('list', async client => {
@@ -31,7 +30,7 @@ export async function POST(request: Request) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return failure(400, 'Send a JSON object.')
   const { name, type, area, lat, lng, start_time } = body
   if (typeof name !== 'string' || !name.trim()) return failure(400, 'Enter a spot name.')
-  if (!types.includes(type)) return failure(400, 'Choose church, club, fireworks or other.')
+  if (typeof type !== 'string' || !Object.hasOwn(spotTypes, type)) return failure(400, 'Choose a valid place type.')
   if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180) {
     return failure(400, 'Enter a latitude from -90 to 90 and a longitude from -180 to 180.')
   }

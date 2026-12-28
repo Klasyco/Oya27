@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, CodeXml, Copy, Gift, MapPin, MessageCircle, Play } from 'lucide-react'
 import type { Map as LeafletMap } from 'leaflet'
 import { celebrate } from '../components/Fireworks'
 import CelebrationVideo from '../components/CelebrationVideo'
 import ShareButtons, { CardPreview } from '../components/ShareButtons'
-import { wrappedText, wrappedTitle, palettes, parseCard, type Card } from '../lib/cards'
+import { wrappedText, palettes, parseCard, type Card } from '../lib/cards'
+import { energyOptions, survivedOptions, wrappedTitle } from '../lib/wrapped'
 import { sanitizeText } from '../lib/sanitize'
-import { closings, localWish, wishes, categories, type Category } from '../lib/demo'
+import { categories, spotKeys, spotTypes, type Category, type SpotType } from '../lib/community'
+import { localWish, relationships, wishesByTone, wishOptions } from '../lib/wishes-cache'
 
 const surface = 'min-w-0 rounded-2xl border border-[#3d2e4c] bg-panel p-4 sm:p-6'
 const control = 'mt-1.5 min-h-11 w-full rounded-lg border border-[#574568] bg-[#110d19] px-3 py-2 text-sm text-white placeholder:text-[#b1a3bd]'
@@ -64,7 +66,7 @@ export function Wish() {
   const [theme, setTheme] = useState<Card['theme']>('gold')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const lastWish = useRef('')
+  const lastWish = useRef<{ relationship: string; tone: string; text: string } | null>(null)
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
@@ -72,14 +74,16 @@ export function Wish() {
     const from = sanitizeText(String(form.get('from') ?? ''), 36)
     const to = sanitizeText(String(form.get('to') ?? ''), 36)
     if (!from || !to) { setError('Enter both names to make your wish.'); return }
+    const options = wishOptions(String(form.get('tone')), String(form.get('relationship')))
+    if (!options) { setError('Choose a tone and relationship.'); return }
     setError('')
     setBusy(true)
-    const tone = String(form.get('tone'))
-    const relationship = String(form.get('relationship'))
-    const previous = lastWish.current
+    const { tone, relationship } = options
+    const last = lastWish.current
+    const previous = last?.tone === tone && last.relationship === relationship ? last.text : ''
     const text = await requestGeneration('wish-text', { tone, relationship, previous })
       ?? localWish(tone, relationship, previous)
-    lastWish.current = text
+    lastWish.current = { tone, relationship, text }
     setCard({ kind: 'wish', from, title: `To ${to}`, text, theme })
     setBusy(false)
     celebrate()
@@ -92,16 +96,16 @@ export function Wish() {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={field}>Your name<input required name="from" maxLength={36} className={control} placeholder="e.g. Tobi" /></label>
           <label className={field}>Recipient’s name<input required name="to" maxLength={36} className={control} placeholder="e.g. Amina" /></label>
-          <SelectField label="Relationship" name="relationship" options={Object.keys(closings)} />
-          <SelectField label="Tone" name="tone" options={Object.keys(wishes)} />
+          <SelectField label="Relationship" name="relationship" options={Object.keys(relationships)} />
+          <SelectField label="Tone" name="tone" options={Object.keys(wishesByTone)} />
         </div>
-        <fieldset className="mt-5"><legend className={field}>Card template</legend><div className="mt-2 flex flex-wrap gap-2">
+        <fieldset className="mt-5 min-w-0"><legend className={field}>Card template</legend><div className="mt-2 flex max-h-48 flex-wrap gap-2 overflow-y-auto p-1 sm:max-h-64">
           {(Object.keys(palettes) as Card['theme'][]).map(key => <button key={key} type="button" aria-pressed={theme === key} onClick={() => setTheme(key)} className={`${secondary} ${theme === key ? 'ring-2 ring-gold' : ''}`}><span className="size-2.5 rounded-full" style={{ background: palettes[key].accent }} /> {palettes[key].label}</button>)}
         </div></fieldset>
         {error && <p role="alert" className="mt-3 text-sm text-[#ffb2bd]">{error}</p>}
         <button className={`${primary} mt-6`} disabled={busy}>{busy ? 'Creating…' : 'Make my wish'}</button>
       </form>
-      <Result card={card} fallback={{ kind: 'wish', title: 'To Amina', from: 'Tobi', theme, text: wishes.Sweet[0] }} />
+      <Result card={card} fallback={{ kind: 'wish', title: 'To Amina', from: 'Tobi', theme, text: wishesByTone.Sweet[0] }} />
     </div>
   </>
 }
@@ -109,9 +113,9 @@ export function Wish() {
 const questions = [
   { prompt: 'One word for 2026?', placeholder: 'e.g. Transformative' },
   { prompt: 'What was your biggest win?', placeholder: 'e.g. I finally moved into my own place' },
-  { prompt: 'What did you make it through?', options: ['A setback', 'A big change', 'Heartbreak', 'School', 'Work', 'All of the above'] },
+  { prompt: 'What did you make it through?', options: survivedOptions },
   { prompt: 'What song was on repeat?', placeholder: 'e.g. a song you loved' },
-  { prompt: 'What’s your 2027 energy?', options: ['Rest', 'Focus', 'Money', 'Peace', 'Confidence'] },
+  { prompt: 'What’s your 2027 energy?', options: energyOptions },
 ]
 
 export function Wrapped() {
@@ -134,7 +138,7 @@ export function Wrapped() {
     if (step < questions.length - 1) { move(step + 1); return }
     setBusy(true)
     const [word, win, survived, song, energy] = answers.map((answer, index) => sanitizeText(answer, index === 0 ? 25 : 75))
-    const title = await requestGeneration('wrapped-title', { survived, energy }) ?? wrappedTitle(survived)
+    const title = await requestGeneration('wrapped-title', { survived, energy }) ?? wrappedTitle(survived, energy)
     setCard({ kind: 'wrapped', from: '', title, theme: 'purple', text: wrappedText([word, win, survived, song, energy]) })
     setBusy(false)
     celebrate()
@@ -263,7 +267,10 @@ export function Wall() {
     }
   }
   const visible = posts.filter(post => filter === 'All' || filter === post.category)
-  const colors = { Confess: '#f4aac9', Forgive: '#d7afff', Drop: '#f5cb73' }
+  const colors: Record<Category, string> = {
+    Confess: '#f4aac9', Forgive: '#d7afff', Drop: '#f5cb73', Grateful: '#86efac',
+    Manifest: '#93c5fd', Lesson: '#fdba74', Prayer: '#c4b5fd', Funny: '#fde68a', Advice: '#67e8f9',
+  }
   return <>
     <Heading eyebrow="LEAVE IT IN 2026" title="The Wall" description="What do you want to get off your chest before midnight?" icon={<MessageCircle size={17} />} />
     <form onSubmit={submit} className={surface}>
@@ -289,11 +296,14 @@ export function Wall() {
   </>
 }
 
-const spotColors = { church: '#a78bfa', club: '#f472b6', fireworks: '#fbbf24', other: '#34d399' }
+const spotColors: Record<SpotType, string> = {
+  church: '#a78bfa', club: '#f472b6', fireworks: '#fbbf24', party: '#fb7185', concert: '#fb923c',
+  beach: '#22d3ee', rooftop: '#60a5fa', vigil: '#c4b5fd', 'house-party': '#a3e635', other: '#34d399',
+}
 type Spot = {
   id: string | number
   name: string
-  type: keyof typeof spotColors
+  type: SpotType
   area: string | null
   lat: number
   lng: number
@@ -356,7 +366,7 @@ function MapCanvas({ spots, coords, onPick }: {
   </div>
 }
 
-function SpotRow({ spot }: { spot: Spot }) {
+function SpotRow({ spot, hidden }: { spot: Spot; hidden: boolean }) {
   const key = `oya27_rsvp_${spot.id}`
   function alreadyGoing() {
     try { return localStorage.getItem(key) !== null }
@@ -407,9 +417,9 @@ function SpotRow({ spot }: { spot: Spot }) {
       setState('idle')
     }
   }
-  return <li className="space-y-2 py-4 wrap-anywhere">
-    <div className="flex items-center gap-2 text-sm capitalize text-muted">
-      <span className="size-3 rounded-full" style={{ backgroundColor: spotColors[spot.type] }} />{spot.type}
+  return <li hidden={hidden} className="space-y-2 py-4 wrap-anywhere">
+    <div className="flex items-center gap-2 text-sm text-muted">
+      <span className="size-3 rounded-full" style={{ backgroundColor: spotColors[spot.type] }} />{spotTypes[spot.type]}
     </div>
     <h3 className="font-display text-lg font-bold">{spot.name}</h3>
     <p className="text-sm text-muted">{spot.area || 'Area to be confirmed'} · {spot.start_time || 'Time to be confirmed'}</p>
@@ -517,6 +527,8 @@ function AddressSearch({ spots, onPick }: {
 
 export function CommunityMap() {
   const [spots, setSpots] = useState<Spot[] | null>(null)
+  const [filter, setFilter] = useState<SpotType | 'all'>('all')
+  const visibleSpots = useMemo(() => !spots || filter === 'all' ? spots : spots.filter(spot => spot.type === filter), [spots, filter])
   const [loadFailed, setLoadFailed] = useState(false)
   const [coords, setCoords] = useState<Coordinates | null>(null)
   const [locating, setLocating] = useState(false)
@@ -609,15 +621,24 @@ export function CommunityMap() {
   }
   return <>
     <Heading eyebrow="NEW YEAR’S EVE" title="Crossover Map" description="Where are you heading on New Year's Eve? Check the map and save the details here." icon={<MapPin size={17} />} />
+    <div role="group" aria-label="Filter by place type" className="mb-4 flex flex-wrap gap-2">
+      {(['all', ...spotKeys] as const).map(type => <button key={type} type="button" aria-pressed={filter === type}
+        className={`${secondary} ${filter === type ? 'ring-2 ring-gold' : ''}`} onClick={() => setFilter(type)}>
+        {type === 'all' ? 'All' : spotTypes[type]}
+      </button>)}
+    </div>
     <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
-      <MapCanvas spots={spots} coords={coords} onPick={pickLocation} />
+      <MapCanvas spots={visibleSpots} coords={coords} onPick={pickLocation} />
       <section className={`${surface} min-h-[220px] lg:max-h-[440px] lg:overflow-y-auto`}>
         <h2 className="font-display text-xl font-bold">Places to go</h2>
         {loadFailed ? <div role="alert" className="mt-2 text-sm">
           Couldn’t load places. <button className="text-gold underline" onClick={() => setLoadFailed(false)}>Try again</button>
         </div> : !spots ? <p role="status" className="mt-2 text-sm text-muted">Loading places…</p>
           : spots.length === 0 ? <p className="mt-2 text-sm text-muted">No events are listed yet. You can still look around the map.</p>
-          : <ul className="divide-y divide-white/10">{spots.map(spot => <SpotRow key={spot.id} spot={spot} />)}</ul>}
+          : <>
+            {visibleSpots?.length === 0 && <p role="status" className="mt-2 text-sm text-muted">No places match this filter yet.</p>}
+            <ul className="divide-y divide-white/10">{spots.map(spot => <SpotRow key={spot.id} spot={spot} hidden={filter !== 'all' && spot.type !== filter} />)}</ul>
+          </>}
       </section>
     </div>
     <form onSubmit={submit} className={`${surface} mt-5`}>
@@ -627,7 +648,7 @@ export function CommunityMap() {
         <label className={field}>Event or location name<input className={control} required name="name" maxLength={70} /></label>
         <label className={field}>Place or city<input className={control} required name="area" maxLength={50} /></label>
         <label className={field}>Type<select className={control} name="type" required>
-          {Object.keys(spotColors).map(type => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}
+          {spotKeys.map(type => <option key={type} value={type}>{spotTypes[type]}</option>)}
         </select></label>
         <label className={field}>Local start time<input className={control} type="time" required name="time" /></label>
         <AddressSearch key={coords ? `${coords.lat},${coords.lng}` : 'empty'} spots={spots} onPick={pickLocation} />

@@ -1,3 +1,5 @@
+import type { Category } from './community'
+
 // Shared wish links use the positions of these options. Append new entries to preserve old links.
 export const closings: Record<string, string> = {
   Friend: 'So glad we get another year of friendship.',
@@ -29,17 +31,6 @@ export const wishes: Record<string, string[]> = {
   ],
 }
 
-export function localWish(tone: string, relationship: string, previous: string) {
-  const options = wishes[tone].map(message => message + ' ' + closings[relationship])
-  const choices = options.filter(message => message !== previous)
-  return choices[Math.floor(Math.random() * choices.length)] ?? options[0]
-}
-
-export type SpotType = 'Church' | 'Fireworks' | 'Party' | 'Other'
-export const spotTypes: SpotType[] = ['Church', 'Fireworks', 'Party', 'Other']
-
-export const categories = ['Confess', 'Forgive', 'Drop'] as const
-export type Category = typeof categories[number]
 export type Post = { id: string; category: Category; text: string; local?: boolean }
 const entries = [
   'I’m leaving the idea that rest is something I have to earn.',
