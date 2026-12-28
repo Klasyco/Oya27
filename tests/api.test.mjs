@@ -5,17 +5,27 @@ import test from 'node:test'
 const origin = process.env.OYA_TEST_URL || 'http://localhost:3000'
 
 const site = 'https://oya27.vercel.app'
-const preview = site + '/api/og/wish?from=Oya27&to=You&text=Count%20down%20to%202027%20together!&template=gold'
+const preview = site + '/api/og/home'
 
 const wishPreview = site + '/api/og/wish?from=Oya27&to=You&text=Happy%20New%20Year%202027&template=gold'
-const wrappedPreview = site + '/api/og/wrapped?title=My%202026%20Wrapped&word=Omo&win=Biggest%20win&survived=All%20of%20the%20above&song=My%20song&energy=Money'
+const wrappedPreview = site + '/api/og/wrapped?title=My%202026%20Wrapped&word=Growth&win=Biggest%20win&survived=All%20of%20the%20above&song=My%20song&energy=Money'
 const id = Buffer.from(['r1', 'Growth', 'My first flat', 'Work', 'Essence', 'Peace'].join('\0')).toString('base64url')
 const sharedImage = site + '/api/og/wrapped?id=' + id
+const titles = {
+  '/': 'Oya27 · New Year Countdown',
+  '/map': 'Crossover Map · Oya27',
+  '/wall': 'The Wall · Leave It In 2026 · Oya27',
+  '/dev': 'Developers · Oya27 Countdown Widget',
+  '/wish': 'Wish · Oya27',
+  '/wrapped': '2026 Wrapped · Oya27',
+}
 
 for (const [path, image, height, alt, canonical = path] of [
-  ['/', preview, 1350, 'Oya27 New Year 2027'],
+  ...['/', '/map', '/wall', '/dev'].map(path => [path, preview, 630, 'Oya27 New Year Countdown 2027']),
   ['/wish', wishPreview, 1350, 'Happy New Year 2027 from Oya27'],
   ['/wrapped', wrappedPreview, 1920, 'My 2026 Wrapped'],
+  ['/wrapped?id=' + id, sharedImage, 1920, 'Out of Office, In My Era'],
+  ['/wrapped?id=' + id + '&title=Custom', sharedImage + '&title=Custom', 1920, 'Custom'],
   ['/wrapped?title=Out+of+Office%2C+In+My+Era&id=' + id, sharedImage, 1920, 'Out of Office, In My Era', '/wrapped?id=' + id],
   ['/wrapped?id=invalid', wrappedPreview, 1920, 'My 2026 Wrapped', '/wrapped'],
 ]) {
@@ -30,8 +40,9 @@ for (const [path, image, height, alt, canonical = path] of [
       if (key) tags.set(key, value)
     }
     assert.equal(new URL(tags.get('og:url')).href, site + canonical)
+    assert.equal(tags.get('og:title'), titles[new URL(path, site).pathname])
     assert.equal(tags.get('og:image'), image)
-    assert.equal(tags.get('og:image:width'), '1080')
+    assert.equal(tags.get('og:image:width'), image === preview ? '1200' : '1080')
     assert.equal(tags.get('og:image:height'), String(height))
     assert.equal(tags.get('og:image:alt'), alt)
     assert.equal(tags.get('twitter:image'), image)
@@ -64,14 +75,15 @@ test('countdown reports seconds until midnight in UTC+1', async () => {
   assert.equal(secondsLeft, Math.max(0, Math.ceil((Date.parse(target) - Date.parse(serverTime)) / 1000)))
 })
 
-for (const [kind, height, params] of [
-  ['wish', 1350, new URL(preview).searchParams],
-  ['wrapped', 1920, { title: 'Still Standing', text: 'My first job\nA new song', template: 'purple' }],
+for (const [kind, width, height, sample] of [
+  ['home', 1200, 630, preview],
+  ['wish', 1080, 1350, wishPreview],
+  ['wrapped', 1080, 1920, wrappedPreview],
 ]) {
-  test(`${kind} rejects missing content and streams a complete PNG`, async () => {
+  test(`${kind} streams a complete public PNG`, async () => {
     const url = new URL('/api/og/' + kind, origin)
-    assert.equal((await fetch(url)).status, 400)
-    url.search = new URLSearchParams(params)
+    if (kind !== 'home') assert.equal((await fetch(url)).status, 400)
+    url.search = new URL(sample).search
     const response = await fetch(url)
     assert.equal(response.status, 200)
     assert.match(response.headers.get('content-type'), /^image\/png/)
@@ -79,7 +91,7 @@ for (const [kind, height, params] of [
     assert.equal(response.headers.get('set-cookie'), null)
     const png = Buffer.from(await response.arrayBuffer())
     assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a')
-    assert.equal(png.readUInt32BE(16), 1080)
+    assert.equal(png.readUInt32BE(16), width)
     assert.equal(png.readUInt32BE(20), height)
     assert.equal(png.subarray(-8, -4).toString(), 'IEND')
   })

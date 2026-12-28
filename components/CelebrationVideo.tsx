@@ -8,14 +8,22 @@ const glass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg
 export default function CelebrationVideo({ autoOpen = false }: { autoOpen?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const video = useRef<HTMLVideoElement>(null)
-  const [source, setSource] = useState<{ src: string; poster: string } | null>(null)
+  const [source, setSource] = useState<{ src: string; fallback?: string; poster: string } | null>(null)
   const [failed, setFailed] = useState(false)
 
   function open() {
     setFailed(false)
     setSource(window.matchMedia('(orientation: portrait)').matches
-      ? { src: '/videos/Oya27-Fireworks-Vertical.mp4', poster: '/videos/celebration-vertical-poster.jpg' }
-      : { src: '/videos/Oya27-Fireworks-Landscape.mp4', poster: '/videos/celebration-poster.jpg' })
+      ? {
+          src: '/videos/celebration-vertical-720.mp4',
+          fallback: '/videos/Oya27-Fireworks-Vertical.mp4',
+          poster: '/videos/celebration-vertical-poster.jpg',
+        }
+      : {
+          src: '/videos/celebration-landscape-720.mp4',
+          fallback: '/videos/Oya27-Fireworks-Landscape.mp4',
+          poster: '/videos/celebration-poster.jpg',
+        })
     dialog.current?.showModal()
   }
 
@@ -42,14 +50,18 @@ export default function CelebrationVideo({ autoOpen = false }: { autoOpen?: bool
       {source && (failed
         ? <p role="alert" className="px-4 text-center text-gold">Cinematic video unavailable</p>
         : <div className="relative">
-          <video ref={video} src={source.src} poster={source.poster}
+          <video key={source.src} ref={video} src={source.src} poster={source.poster}
             controls autoPlay muted loop playsInline preload="none" onError={({ currentTarget }) => {
               console.error('[celebration] Video failed to load', {
                 src: currentTarget.currentSrc || currentTarget.src,
                 code: currentTarget.error?.code,
                 message: currentTarget.error?.message,
               })
-              setFailed(true)
+              if (source.fallback) {
+                setSource({ src: source.fallback, poster: source.poster })
+              } else {
+                setFailed(true)
+              }
             }}
             className="block max-h-[88dvh] max-w-[96vw] object-contain" />
           <p className="pointer-events-none absolute inset-0 grid place-content-center text-center font-poster text-[min(8vw,10vh)] leading-none text-gold [text-shadow:0_2px_10px_#070510,0_0_30px_#f5c54288]">

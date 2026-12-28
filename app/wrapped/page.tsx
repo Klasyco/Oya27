@@ -2,7 +2,7 @@ import App from '../../src/App'
 import { parseCard } from '../../lib/cards'
 import { socialMetadata } from '../social-metadata'
 
-const defaultImage = '/api/og/wrapped?title=My%202026%20Wrapped&word=Omo&win=Biggest%20win&survived=All%20of%20the%20above&song=My%20song&energy=Money'
+const defaultImage = '/api/og/wrapped?title=My%202026%20Wrapped&word=Growth&win=Biggest%20win&survived=All%20of%20the%20above&song=My%20song&energy=Money'
 
 type SearchParams = Record<string, string | string[] | undefined>
 
@@ -33,7 +33,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
     page,
     '2026 Wrapped · Oya27',
     'Answer five questions about your 2026 and share your year in one story.',
-    { url: image, height: 1920, alt: card?.title ?? 'My 2026 Wrapped' },
+    { url: image, width: 1080, height: 1920, alt: card?.title ?? 'My 2026 Wrapped' },
   )
 }
 

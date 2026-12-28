@@ -19,7 +19,7 @@ async function loadFonts() {
 
 let fontRequest: ReturnType<typeof loadFonts> | undefined
 
-export async function png(content: ReactElement, height: 1350 | 1920) {
+export async function png(content: ReactElement, height: 630 | 1350 | 1920) {
   // Share downloads across requests in a warm worker, and retry failed loads.
   fontRequest ??= loadFonts().catch(error => {
     fontRequest = undefined
@@ -27,7 +27,7 @@ export async function png(content: ReactElement, height: 1350 | 1920) {
   })
   const fonts = await fontRequest
   return new ImageResponse(content, {
-    width: 1080, height, fonts,
+    width: height === 630 ? 1200 : 1080, height, fonts,
     headers: {
       'Content-Type': 'image/png',
       'Cache-Control': 'public, max-age=3600, s-maxage=3600, no-transform',

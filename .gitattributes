@@ -35,6 +35,8 @@ public/favicon.ico   -filter -diff -merge -text
 # Vercel must receive the actual celebration media rather than Git LFS pointers.
 public/videos/Oya27-Fireworks-Vertical.mp4    -filter -diff -merge -text
 public/videos/Oya27-Fireworks-Landscape.mp4   -filter -diff -merge -text
+public/videos/celebration-vertical-720.mp4    -filter -diff -merge -text
+public/videos/celebration-landscape-720.mp4   -filter -diff -merge -text
 public/videos/celebration-vertical-poster.jpg -filter -diff -merge -text
 public/videos/celebration-poster.jpg          -filter -diff -merge -text
 

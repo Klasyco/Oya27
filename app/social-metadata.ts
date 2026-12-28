@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 
 const homepageImage = {
-  url: '/api/og/wish?from=Oya27&to=You&text=Count%20down%20to%202027%20together!&template=gold',
-  height: 1350,
-  alt: 'Oya27 New Year 2027',
+  url: '/api/og/home',
+  width: 1200,
+  height: 630,
+  alt: 'Oya27 New Year Countdown 2027',
 }
 
 export function socialMetadata(url: string, title: string, description: string, image = homepageImage): Metadata {
@@ -19,7 +20,6 @@ export function socialMetadata(url: string, title: string, description: string, 
       images: [{
         ...image,
         type: 'image/png',
-        width: 1080,
       }],
     },
     twitter: {
