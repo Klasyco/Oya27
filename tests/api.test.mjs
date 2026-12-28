@@ -21,7 +21,8 @@ const titles = {
 }
 
 for (const [path, image, height, alt, canonical = path] of [
-  ...['/', '/map', '/wall', '/dev'].map(path => [path, preview, 630, 'Oya27 New Year Countdown 2027']),
+  ['/', site + '/og-home.png', 630, 'Oya27 New Year 2027'],
+  ...['/map', '/wall', '/dev'].map(path => [path, preview, 630, 'Oya27 New Year Countdown 2027']),
   ['/wish', wishPreview, 1350, 'Happy New Year 2027 from Oya27'],
   ['/wrapped', wrappedPreview, 1920, 'My 2026 Wrapped'],
   ['/wrapped?id=' + id, sharedImage, 1920, 'Out of Office, In My Era'],
@@ -42,7 +43,15 @@ for (const [path, image, height, alt, canonical = path] of [
     assert.equal(new URL(tags.get('og:url')).href, site + canonical)
     assert.equal(tags.get('og:title'), titles[new URL(path, site).pathname])
     assert.equal(tags.get('og:image'), image)
-    assert.equal(tags.get('og:image:width'), image === preview ? '1200' : '1080')
+    assert.equal(tags.get('og:image:width'), height === 630 ? '1200' : '1080')
+    if (path === '/') {
+      assert.equal(head.match(/property="og:image"/g)?.length, 1)
+      assert.equal(tags.get('og:url'), site + '/')
+      assert.equal(tags.get('og:image:type'), 'image/png')
+      assert.equal(tags.get('twitter:image:alt'), alt)
+      assert.equal(tags.get('author'), 'Oya27')
+      assert.ok(tags.get('description').length >= 100 && tags.get('description').length <= 130)
+    }
     assert.equal(tags.get('og:image:height'), String(height))
     assert.equal(tags.get('og:image:alt'), alt)
     assert.equal(tags.get('twitter:image'), image)
@@ -53,6 +62,17 @@ for (const [path, image, height, alt, canonical = path] of [
     }
   })
 }
+
+test('the static homepage PNG is 1200x630 and under 250 KB', async () => {
+  const response = await fetch(new URL('/og-home.png', origin))
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('content-type'), /^image\/png/)
+  const png = Buffer.from(await response.arrayBuffer())
+  assert.ok(png.length < 250000)
+  assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a')
+  assert.equal(png.readUInt32BE(16), 1200)
+  assert.equal(png.readUInt32BE(20), 630)
+})
 
 test('a Wrapped ID renders the same PNG as the original title and answers', async () => {
   const params = new URLSearchParams({
