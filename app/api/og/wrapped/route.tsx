@@ -27,7 +27,19 @@ function backgroundsFor(survived: string, energy: string) {
   return [gold]
 }
 
-async function loadBackground(file: string) {
+// Concurrent renders of the same artwork should share the fetch and its fallback.
+// Only fixed background filenames are keys. Never cache card data or failed loads.
+const pendingBackgrounds = new Map<string, Promise<string | null>>()
+
+function loadBackground(file: string) {
+  const pending = pendingBackgrounds.get(file)
+  if (pending) return pending
+  const request = fetchBackground(file).finally(() => pendingBackgrounds.delete(file))
+  pendingBackgrounds.set(file, request)
+  return request
+}
+
+async function fetchBackground(file: string) {
   try {
     const url = new URL('/cards/' + file, process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000')
     const response = await fetch(url, { signal: AbortSignal.timeout(3000) })

@@ -32,10 +32,10 @@ function Header({ path }: { path: string }) {
       toggle.current?.focus()
     }
   }} className="relative z-10 border-b border-line bg-ink">
-    <div className={`${width} flex h-[72px] items-center justify-between gap-2 sm:gap-4`}>
+    <div className={`${width} flex h-16 lg:h-[72px] items-center justify-between gap-2 sm:gap-4`}>
       <Brand />
       <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
-        {nav.map(item => <a key={item.route} href={item.route} aria-current={path === item.route ? 'page' : undefined} className={`inline-flex min-h-11 items-center rounded-lg px-3.5 text-sm font-medium ${path === item.route ? 'bg-active text-gold' : 'text-muted hover:bg-glass hover:text-strong'}`}>{item.nav}</a>)}
+        {nav.map(item => <a key={item.route} href={item.route} aria-current={path === item.route ? 'page' : undefined} className={`inline-flex min-h-11 items-center rounded-lg px-2 xl:px-3.5 text-sm font-medium ${path === item.route ? 'bg-active text-gold' : 'text-muted hover:bg-glass hover:text-strong'}`}>{item.nav}</a>)}
       </nav>
       <span className="ml-auto hidden shrink-0 items-center gap-2 rounded-full border border-pill-edge px-3 py-1.5 text-[12px] font-semibold tracking-wide text-pill sm:inline-flex lg:ml-0"><span className="size-1.5 rounded-full bg-[#bb8cfc]" /> 2027 · UTC+1</span>
       <div className="flex items-center gap-2">
@@ -58,8 +58,8 @@ function Home() {
         <p className="mt-4 max-w-[440px] text-[15px] text-[#e0d4e9] sm:text-base leading-[1.55]">Wherever you are, let’s count down to 2027 together.</p>
         <div className="mt-5 max-w-[472px] sm:mt-6"><Countdown /></div>
         <div className="mt-5 flex flex-wrap gap-2 sm:mt-6 sm:gap-2.5">
-          <a href="#experiences" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg gold-fill px-2.5 sm:px-4 text-sm font-bold text-[#261806] hover:brightness-110">Take a look <ArrowDown size={15} /></a>
-          <a href="/wish" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#6b536c] bg-[#21152b]/90 px-2.5 sm:px-4 text-sm font-semibold text-[#f8edff] hover:bg-[#352441]">Send a wish <ArrowRight size={15} /></a>
+          <a href="#experiences" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg gold-fill px-2 text-[13px] min-[360px]:px-2.5 min-[360px]:text-sm sm:px-4 font-bold text-[#261806] hover:brightness-110">Take a look <ArrowDown size={15} /></a>
+          <a href="/wish" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#6b536c] bg-[#21152b]/90 px-2 text-[13px] min-[360px]:px-2.5 min-[360px]:text-sm sm:px-4 font-semibold text-[#f8edff] hover:bg-[#352441]">Send a wish <ArrowRight size={15} /></a>
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-[#715779]/35 bg-[#130d1c]/85 px-4 py-3 text-sm text-[#d5c6de] sm:px-11 lg:px-[54px]">
@@ -67,11 +67,11 @@ function Home() {
         <span className="inline-flex items-center gap-2 font-display font-medium tracking-wide">JAN 01, 2027</span>
       </div>
     </section>
-    <section id="experiences" className="scroll-mt-5 py-16 lg:py-24" aria-labelledby="experiences-title">
+    <section id="experiences" className="scroll-mt-5 py-10 sm:py-14 lg:py-24" aria-labelledby="experiences-title">
       <p className="flex items-center gap-2 text-[12px] font-bold tracking-[0.2em] text-gold"><span className="h-px w-5 bg-gold" /> BEFORE MIDNIGHT</p>
       <h2 id="experiences-title" className="mt-2 font-display text-3xl font-bold tracking-[-0.06em] sm:text-[40px]">What’s the plan?</h2>
       <p className="mt-2 text-sm leading-[1.55] text-muted">Send a wish, look back at your year or leave something behind.</p>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {features.map(({ route, nav: title, description, color, cta }) => <a key={route} href={route} aria-label={title} className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-glass p-4 backdrop-blur-sm motion-safe:transition-transform motion-safe:hover:-translate-y-1">
           <div className="night relative grid h-60 place-items-center overflow-hidden rounded-xl bg-[#100d18]">
             <MenuPreview route={route} />
@@ -91,7 +91,7 @@ export default function App({ route: path }: { route: string }) {
   return <div className="flex min-h-screen flex-col">
     <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-gold focus:p-3 focus:text-ink">Skip to content</a>
     <Header path={path} />
-    {view ? <main id="main" className={`${width} flex-1 pt-8 pb-12 sm:pt-12`}>{view}</main> : <Home />}
-    <footer className="mt-auto border-t border-line bg-ink"><div className={`${width} flex flex-wrap items-center justify-between gap-2 py-4`}><Brand /><p className="text-sm leading-[1.55] text-muted">See you in 2027.</p><a href="/dev" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-gold">Developer tools <ArrowUpRight size={15} /></a></div></footer>
+    {view ? <main id="main" className={`${width} flex-1 pt-4 pb-8 sm:pt-6 lg:pt-12 lg:pb-12`}>{view}</main> : <Home />}
+    <footer className="mt-auto border-t border-line bg-ink"><div className={`${width} flex flex-col items-center justify-between gap-2 py-4 sm:flex-row`}><Brand /><p className="text-sm leading-[1.55] text-muted">See you in 2027.</p><a href="/dev" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-gold">Developer tools <ArrowUpRight size={15} /></a></div></footer>
   </div>
 }

@@ -11,23 +11,34 @@ import { categories, reportReasons, spotKeys, spotTypes, type Category, type Spo
 import { localWish, relationships, wishesByTone, wishOptions } from '../lib/wishes-cache'
 
 const surface = 'min-w-0 rounded-2xl border border-surface bg-panel p-4 sm:p-6'
-const control = 'mt-1.5 min-h-11 w-full rounded-lg border border-input-edge bg-input px-3 py-2 text-sm text-strong placeholder:text-placeholder'
+const control = 'mt-1.5 block min-h-11 w-full min-w-0 rounded-lg border border-input-edge bg-input px-3 py-2 text-base lg:text-sm text-strong placeholder:text-placeholder'
 const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg gold-fill px-4 text-sm font-bold text-[#261806] hover:brightness-110 disabled:opacity-65'
 const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-button-edge bg-button px-4 text-sm font-semibold text-strong hover:bg-button-hover'
 const pair = 'grid items-start gap-5 lg:grid-cols-2'
 const field = 'block min-w-0 text-sm font-semibold text-field'
 
 function Heading({ eyebrow, title, description, icon }: { eyebrow: string; title: string; description: string; icon?: ReactNode }) {
-  return <div className="relative isolate mb-6 overflow-hidden rounded-[22px] border border-heading bg-ink p-5 sm:p-8">
+  return <div className="relative isolate mb-4 overflow-hidden rounded-2xl border border-heading bg-ink px-4 py-3 sm:p-5 lg:mb-6 lg:rounded-[22px] lg:p-8">
     <a href="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted hover:text-gold"><ArrowLeft size={16} /> Back to countdown</a>
     <div className="mt-2 flex items-center gap-2 text-[12px] font-bold tracking-[0.19em] text-gold">{icon} {eyebrow}</div>
-    <h1 className="mt-2 font-display text-[clamp(2.5rem,7vw,4.4rem)] leading-none font-bold tracking-[-0.065em]">{title}</h1>
-    <p className="mt-3 max-w-2xl text-sm leading-[1.55] text-description sm:text-base">{description}</p>
+    <h1 className="mt-2 font-display text-[clamp(2rem,7vw,4.4rem)] leading-none font-bold tracking-[-0.065em]">{title}</h1>
+    <p className="mt-2 max-w-2xl text-sm leading-[1.55] text-description sm:text-base">{description}</p>
   </div>
 }
 
-function SelectField({ label, name, options }: { label: string; name: string; options: readonly string[] }) {
-  return <label className={field}>{label}<select name={name} className={control}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
+function SelectField<T extends string>({ label, name, options, value, onChange, display }: {
+  label: string
+  name?: string
+  options: readonly T[]
+  value?: T
+  onChange?: (value: T) => void
+  display?: (option: T) => string
+}) {
+  return <label className={field}>{label}
+    <select name={name} className={control} value={value} onChange={event => onChange?.(event.currentTarget.value as T)}>
+      {options.map(option => <option key={option} value={option}>{display ? display(option) : option}</option>)}
+    </select>
+  </label>
 }
 
 function Result({ card, fallback }: { card: Card | null; fallback: Card }) {
@@ -93,15 +104,16 @@ export function Wish() {
     <div className={pair}>
       <form className={surface} onSubmit={submit}>
         <h2 className="mb-4 font-display text-2xl font-bold">Make it personal.</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <label className={field}>Your name<input required name="from" maxLength={36} className={control} placeholder="e.g. Tobi" /></label>
           <label className={field}>Recipient’s name<input required name="to" maxLength={36} className={control} placeholder="e.g. Amina" /></label>
           <SelectField label="Relationship" name="relationship" options={Object.keys(relationships)} />
           <SelectField label="Tone" name="tone" options={Object.keys(wishesByTone)} />
         </div>
-        <fieldset className="mt-5 min-w-0"><legend className={field}>Card template</legend><div className="mt-2 flex max-h-48 flex-wrap gap-2 overflow-y-auto p-1 sm:max-h-64">
-          {(Object.keys(palettes) as Card['theme'][]).map(key => <button key={key} type="button" aria-pressed={theme === key} onClick={() => setTheme(key)} className={`${secondary} ${theme === key ? 'ring-2 ring-gold' : ''}`}><span className="size-2.5 rounded-full" style={{ background: palettes[key].accent }} /> {palettes[key].label}</button>)}
-        </div></fieldset>
+        <div className="mt-3">
+          <SelectField label="Card template" name="template" options={Object.keys(palettes) as Card['theme'][]}
+            value={theme} onChange={setTheme} display={key => palettes[key].label} />
+        </div>
         {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
         <button className={`${primary} mt-6`} disabled={busy}>{busy ? 'Creating…' : 'Make my wish'}</button>
       </form>
@@ -154,9 +166,13 @@ export function Wrapped() {
         <label htmlFor="wrapped-progress" className="text-sm font-semibold text-gold">Question {step + 1} of {questions.length}</label>
         <progress id="wrapped-progress" className="mt-2 block h-2 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-track [&::-webkit-progress-value]:bg-gold [&::-moz-progress-bar]:bg-gold" max={questions.length} value={step + 1} />
         <h2 tabIndex={-1} ref={focus} id="question" className="mt-5 font-display text-2xl font-bold">{question.prompt}</h2>
-        {question.options ? <div className="mt-3 flex flex-wrap gap-2" role="group" aria-labelledby="question">{question.options.map(choice => <button type="button" aria-pressed={answers[step] === choice} key={choice} className={`${secondary} ${answers[step] === choice ? 'ring-2 ring-gold' : ''}`} onClick={() => update(choice)}>{choice}</button>)}</div> : <input key={step} aria-labelledby="question" className={`${control} mt-3`} value={answers[step]} onChange={event => update(event.target.value)} maxLength={step === 0 ? 25 : 75} placeholder={question.placeholder} />}
+        {question.options ? <select key={step} aria-labelledby="question" className={`${control} mt-3`}
+          value={answers[step]} onChange={event => update(event.currentTarget.value)}>
+          <option value="" disabled>Choose an answer</option>
+          {question.options.map(choice => <option key={choice} value={choice}>{choice}</option>)}
+        </select> : <input key={step} aria-labelledby="question" className={`${control} mt-3`} value={answers[step]} onChange={event => update(event.target.value)} maxLength={step === 0 ? 25 : 75} placeholder={question.placeholder} />}
         {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
-        <div className="mt-6 flex flex-wrap items-center gap-2">
+        <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           {step > 0 && <button className={secondary} type="button" onClick={() => move(step - 1)}><ArrowLeft size={16} /> Back</button>}
           <button className={primary} disabled={busy}>{busy ? 'Wrapping…' : step === 4 ? 'Make my Wrapped' : 'Next question'} <ArrowRight size={16} /></button>
           {card && <button type="button" className={secondary} onClick={() => { window.history.replaceState(window.history.state, '', window.location.pathname); setCard(null); setAnswers(['', '', '', '', '']); move(0) }}>Start over</button>}
@@ -345,14 +361,18 @@ export function Wall() {
       <input hidden name="website" tabIndex={-1} autoComplete="off" />
       <label className={field}>What are you leaving behind?<textarea className={`${control} block min-h-24 resize-y`} value={text} disabled={busy} maxLength={240} onChange={event => setText(event.target.value)} placeholder="I’m leaving behind…" /></label>
       <div className="mt-1 flex flex-wrap justify-between gap-2 text-sm text-muted"><span>Posts are anonymous. Leave out names and contact details.</span><span>{text.length}/240</span></div>
-      <fieldset className="mt-4"><legend className={field}>Category</legend><div className="mt-2 flex flex-wrap gap-2">{categories.map(item => <button key={item} type="button" aria-pressed={category === item} className={`${secondary} ${category === item ? 'ring-2 ring-gold' : ''}`} onClick={() => setCategory(item)}>{item}</button>)}</div></fieldset>
+      <div className="mt-4 sm:max-w-xs">
+        <SelectField label="Category" options={categories} value={category} onChange={setCategory} />
+      </div>
       <button className={`${primary} mt-5`} disabled={busy}>{busy ? 'Posting…' : 'Post anonymously'} <ArrowRight size={16} /></button>
       {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
       <p role="status" className="mt-3 text-sm text-gold empty:mt-0">{status}</p>
     </form>
-    <div className="mt-7 mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div className="mt-6 mb-3 flex flex-wrap items-end justify-between gap-3">
       <h2 className="font-display text-2xl font-bold">On the wall <span className="text-sm text-muted">({visible.length})</span></h2>
-      <div role="group" aria-label="Filter by category" className="flex flex-wrap gap-2">{(['All', ...categories] as const).map(item => <button key={item} type="button" aria-pressed={filter === item} className={`${secondary} ${filter === item ? 'ring-2 ring-gold' : ''}`} onClick={() => setFilter(item)}>{item}</button>)}</div>
+      <div className="w-full sm:w-56">
+        <SelectField label="Filter by category" options={['All', ...categories] as const} value={filter} onChange={setFilter} />
+      </div>
     </div>
     {posts.length === 0 && <p role="status" className="text-sm text-muted">
       {feed === 'ready' ? 'The wall is quiet. Leave something in 2026.' : feed === 'error' ? 'Couldn’t load the wall. Please try again later.' : 'Loading posts…'}
@@ -463,7 +483,7 @@ function MapCanvas({ spots, coords, onPick, onEdit }: {
   }, [map, coords])
 
   return <div className="relative min-w-0">
-    <div ref={node} aria-label="Map of Nigeria and West Africa" className="isolate h-[340px] overflow-hidden rounded-xl border border-map-edge !bg-map sm:h-[440px] [&_.leaflet-tile-pane]:brightness-[.79] [&_.leaflet-tile-pane]:saturate-[.68]" />
+    <div ref={node} aria-label="Map of Nigeria and West Africa" className="isolate h-[clamp(260px,42svh,340px)] overflow-hidden rounded-xl border border-map-edge !bg-map sm:h-[440px] [&_.leaflet-tile-pane]:brightness-[.79] [&_.leaflet-tile-pane]:saturate-[.68]" />
     {tileState === 'loading' && <p role="status" className="pointer-events-none absolute top-3 right-3 rounded-lg bg-ink/95 px-3 py-2 text-sm text-gold">Loading map…</p>}
     {tileState === 'failed' && <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gold/30 bg-panel p-3 text-sm">
       <p className="min-w-0 flex-1 basis-44">Map couldn’t load fully. You can still search or use your current location.</p>
@@ -754,15 +774,13 @@ export function CommunityMap() {
   }
   return <>
     <Heading eyebrow="NEW YEAR’S EVE" title="Crossover Map" description="Where are you heading on New Year's Eve? Check the map and save the details here." icon={<MapPin size={17} />} />
-    <div role="group" aria-label="Filter by place type" className="mb-4 flex flex-wrap gap-2">
-      {(['all', ...spotKeys] as const).map(type => <button key={type} type="button" aria-pressed={filter === type}
-        className={`${secondary} ${filter === type ? 'ring-2 ring-gold' : ''}`} onClick={() => setFilter(type)}>
-        {type === 'all' ? 'All' : spotTypes[type]}
-      </button>)}
+    <div className="mb-3 sm:max-w-xs">
+      <SelectField label="Filter by place type" options={['all', ...spotKeys] as const} value={filter}
+        onChange={setFilter} display={type => type === 'all' ? 'All' : spotTypes[type]} />
     </div>
     <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
       <MapCanvas spots={visibleSpots} coords={coords} onPick={pickLocation} onEdit={suggestEdit} />
-      <section className={`${surface} min-h-[220px] lg:max-h-[440px] lg:overflow-y-auto`}>
+      <section className={`${surface} lg:min-h-[220px] lg:max-h-[440px] lg:overflow-y-auto`}>
         {!isEmpty && <h2 className="font-display text-xl font-bold">Places to go</h2>}
         {loadFailed ? <div role="alert" className="mt-2 text-sm">
           Couldn’t load places. <button className="text-gold underline" onClick={() => setLoadFailed(false)}>Try again</button>
@@ -796,7 +814,7 @@ export function CommunityMap() {
           setError('')
         }}>Cancel edit</button>
       </div> : <p className="mt-1 text-sm text-muted">Choose a search result, tap the map or use your current location. We review each place before it appears on the map.</p>}
-      <fieldset disabled={busy} className="mt-4 grid gap-3 sm:grid-cols-2">
+      <fieldset disabled={busy} className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
         <label className={field}>Event or location name<input className={control} required name="name" maxLength={70} /></label>
         <label className={field}>Place or city<input className={control} required name="area" maxLength={50} /></label>
         <label className={field}>Type<select className={control} name="type" required>
@@ -808,7 +826,7 @@ export function CommunityMap() {
           <button type="button" className={secondary} disabled={locating} onClick={requestCurrentLocation}>
             <MapPin size={16} />{locating ? 'Finding your location…' : 'Use my current location'}
           </button>
-          <p aria-live="polite" className="text-sm text-muted">
+          <p aria-live="polite" className="min-w-0 text-sm wrap-anywhere text-muted">
             {coords && `Selected location: ${coords.label ? coords.label + ' · ' : ''}${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`}
           </p>
         </div>

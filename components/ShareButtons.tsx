@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Download, Link2, MessageCircle, Share2 } from 'lucide-react'
 import { cardHeight, cardLabel, cardLink, cardQuery, palettes, type Card } from '../lib/cards'
 
-const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-share-edge bg-share px-3 py-2 text-sm font-semibold text-strong hover:bg-button-hover disabled:opacity-70'
+const button = 'inline-flex min-h-11 items-center justify-center gap-1 sm:gap-2 rounded-lg border border-share-edge bg-share px-1 py-2 text-[13px] min-[375px]:text-sm sm:px-3 font-semibold text-strong hover:bg-button-hover disabled:opacity-70'
 
 async function canvasImage(card: Card) {
   await document.fonts.ready
@@ -167,7 +167,7 @@ export default function ShareButtons({ card }: { card: Card }) {
   }
 
   return <div className="mt-4">
-    <div className="flex flex-wrap justify-center gap-2">
+    <div className="mx-auto grid max-w-[340px] grid-cols-2 gap-2 sm:flex sm:max-w-none sm:flex-wrap sm:justify-center">
       <button type="button" className={button} disabled={busy || failed} onClick={() => void save('download')}><Download size={16} /> {action === 'download' ? 'Loading…' : 'Download'}</button>
       <button type="button" className={button} disabled={busy || failed || unsupported}
         title={unsupported ? 'Download instead' : undefined} aria-busy={action === 'share'}
