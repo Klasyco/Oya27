@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { ArrowLeft, ArrowRight, ArrowUpRight, CodeXml, Copy, Gift, MapPin, MessageCircle, Play } from 'lucide-react'
 import type { Map as LeafletMap } from 'leaflet'
 import { celebrate } from '../components/Fireworks'
+import SelectField from '../components/SelectField'
 import CelebrationVideo from '../components/CelebrationVideo'
 import ShareButtons, { CardPreview } from '../components/ShareButtons'
 import { wrappedText, palettes, parseCard, type Card } from '../lib/cards'
@@ -24,21 +25,6 @@ function Heading({ eyebrow, title, description, icon }: { eyebrow: string; title
     <h1 className="mt-2 font-display text-[clamp(2rem,7vw,4.4rem)] leading-none font-bold tracking-[-0.065em]">{title}</h1>
     <p className="mt-2 max-w-2xl text-sm leading-[1.55] text-description sm:text-base">{description}</p>
   </div>
-}
-
-function SelectField<T extends string>({ label, name, options, value, onChange, display }: {
-  label: string
-  name?: string
-  options: readonly T[]
-  value?: T
-  onChange?: (value: T) => void
-  display?: (option: T) => string
-}) {
-  return <label className={field}>{label}
-    <select name={name} className={control} value={value} onChange={event => onChange?.(event.currentTarget.value as T)}>
-      {options.map(option => <option key={option} value={option}>{display ? display(option) : option}</option>)}
-    </select>
-  </label>
 }
 
 function Result({ card, fallback }: { card: Card | null; fallback: Card }) {
@@ -166,11 +152,8 @@ export function Wrapped() {
         <label htmlFor="wrapped-progress" className="text-sm font-semibold text-gold">Question {step + 1} of {questions.length}</label>
         <progress id="wrapped-progress" className="mt-2 block h-2 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-track [&::-webkit-progress-value]:bg-gold [&::-moz-progress-bar]:bg-gold" max={questions.length} value={step + 1} />
         <h2 tabIndex={-1} ref={focus} id="question" className="mt-5 font-display text-2xl font-bold">{question.prompt}</h2>
-        {question.options ? <select key={step} aria-labelledby="question" className={`${control} mt-3`}
-          value={answers[step]} onChange={event => update(event.currentTarget.value)}>
-          <option value="" disabled>Choose an answer</option>
-          {question.options.map(choice => <option key={choice} value={choice}>{choice}</option>)}
-        </select> : <input key={step} aria-labelledby="question" className={`${control} mt-3`} value={answers[step]} onChange={event => update(event.target.value)} maxLength={step === 0 ? 25 : 75} placeholder={question.placeholder} />}
+        {question.options ? <SelectField key={step} label={question.prompt} labelId="question"
+          options={question.options} value={answers[step]} onChange={update} placeholder="Choose an answer" required /> : <input key={step} aria-labelledby="question" className={`${control} mt-3`} value={answers[step]} onChange={event => update(event.target.value)} maxLength={step === 0 ? 25 : 75} placeholder={question.placeholder} />}
         {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
         <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           {step > 0 && <button className={secondary} type="button" onClick={() => move(step - 1)}><ArrowLeft size={16} /> Back</button>}
@@ -207,6 +190,7 @@ function ReportDialog({ target, id, onClose }: { target: 'post' | 'spot'; id: st
     event.preventDefault()
     if (state !== 'ready') return
     const form = new FormData(event.currentTarget)
+    if (!form.get('reason')) { setError('Choose a reason.'); return }
     setState('sending')
     setError('')
     try {
@@ -229,12 +213,10 @@ function ReportDialog({ target, id, onClose }: { target: 'post' | 'spot'; id: st
     <p role="status" className="text-sm empty:mt-0 mt-3">{state === 'sent' && 'Thanks. Your report was sent for review.'}</p>
     {state !== 'sent' && <form id="report-form" onSubmit={submit}>
         <input hidden name="website" tabIndex={-1} autoComplete="off" />
-        <label className={`${field} mt-4`}>Reason
-          <select className={control} required name="reason" defaultValue="" disabled={state === 'sending'}>
-            <option value="" disabled>Choose a reason</option>
-            {reportReasons.map(reason => <option key={reason}>{reason}</option>)}
-          </select>
-        </label>
+        <div className="mt-4">
+          <SelectField label="Reason" name="reason" options={reportReasons} placeholder="Choose a reason"
+            required disabled={state === 'sending'} onChange={() => setError('')} />
+        </div>
         {error && <p role="alert" className="mt-2 text-sm text-error">{error}</p>}
       </form>}
     <div className="mt-5 flex flex-wrap justify-end gap-2">
@@ -662,6 +644,7 @@ function AddressSearch({ spots, onPick }: {
 
 export function CommunityMap() {
   const placeForm = useRef<HTMLFormElement>(null)
+  const [placeType, setPlaceType] = useState<SpotType>(spotKeys[0])
   const [editing, setEditing] = useState<Spot | null>(null)
   const [reporting, setReporting] = useState(false)
   const [spots, setSpots] = useState<Spot[] | null>(null)
@@ -706,11 +689,12 @@ export function CommunityMap() {
   const suggestEdit = useCallback((spot: Spot) => {
     const form = placeForm.current
     if (!form || busy) return
-    for (const [key, value] of Object.entries({ name: spot.name, area: spot.area, type: spot.type, time: spot.start_time })) {
+    for (const [key, value] of Object.entries({ name: spot.name, area: spot.area, time: spot.start_time })) {
       const input = form.elements.namedItem(key)
-      if (input instanceof HTMLInputElement || input instanceof HTMLSelectElement) input.value = value ?? ''
+      if (input instanceof HTMLInputElement) input.value = value ?? ''
     }
     pickLocation({ lat: spot.lat, lng: spot.lng })
+    setPlaceType(spot.type)
     setEditing(spot)
     form.focus({ preventScroll: true })
     form.scrollIntoView({ block: 'start' })
@@ -799,7 +783,7 @@ export function CommunityMap() {
           </>}
       </section>
     </div>
-    <form ref={placeForm} id="submit-place" tabIndex={-1} onSubmit={submit} className={`${surface} mt-5 scroll-mt-4 ${isEmpty ? 'ring-1 ring-gold/60' : ''}`}>
+    <form ref={placeForm} id="submit-place" onReset={() => setPlaceType(spotKeys[0])} tabIndex={-1} onSubmit={submit} className={`${surface} mt-5 scroll-mt-4 ${isEmpty ? 'ring-1 ring-gold/60' : ''}`}>
       <input hidden name="website" tabIndex={-1} autoComplete="off" />
       <h2 className={`font-display text-2xl font-bold ${isEmpty ? 'text-gold' : ''}`}>Submit a place</h2>
       {editing ? <div className="mt-1 text-sm text-muted">
@@ -817,9 +801,8 @@ export function CommunityMap() {
       <fieldset disabled={busy} className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
         <label className={field}>Event or location name<input className={control} required name="name" maxLength={70} /></label>
         <label className={field}>Place or city<input className={control} required name="area" maxLength={50} /></label>
-        <label className={field}>Type<select className={control} name="type" required>
-          {spotKeys.map(type => <option key={type} value={type}>{spotTypes[type]}</option>)}
-        </select></label>
+        <SelectField label="Type" name="type" required options={spotKeys} value={placeType}
+          display={type => spotTypes[type]} onChange={setPlaceType} />
         <label className={field}>Local start time<input className={control} type="time" required name="time" /></label>
         <AddressSearch key={coords ? `${coords.lat},${coords.lng}` : 'empty'} spots={spots} onPick={pickLocation} />
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">

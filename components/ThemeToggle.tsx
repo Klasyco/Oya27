@@ -15,24 +15,27 @@ function readPreference() {
 
 export default function ThemeToggle() {
   const [light, setLight] = useState(false)
-  const [preference, setPreference] = useState<'light' | 'dark' | null>()
+  const [manual, setManual] = useState<boolean>()
 
   useEffect(() => {
-    setPreference(readPreference())
+    // The layout script already applied the initial preference before paint.
+    setLight(document.documentElement.dataset.theme === 'light')
+    setManual(readPreference() !== null)
     function onStorage(event: StorageEvent) {
-      if (event.key === key || event.key === null) setPreference(readPreference())
+      if (event.key !== key && event.key !== null) return
+      const saved = readPreference()
+      setManual(saved !== null)
+      if (saved) {
+        document.documentElement.dataset.theme = saved
+        setLight(saved === 'light')
+      }
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [])
 
   useEffect(() => {
-    if (preference === undefined) return
-    if (preference) {
-      document.documentElement.dataset.theme = preference
-      setLight(preference === 'light')
-      return
-    }
+    if (manual !== false) return
     const system = matchMedia('(prefers-color-scheme: light)')
     function followSystem() {
       document.documentElement.dataset.theme = system.matches ? 'light' : 'dark'
@@ -41,16 +44,17 @@ export default function ThemeToggle() {
     followSystem()
     system.addEventListener('change', followSystem)
     return () => system.removeEventListener('change', followSystem)
-  }, [preference])
+  }, [manual])
 
   function toggle(event: MouseEvent<HTMLButtonElement>) {
     const root = document.documentElement
     const next = root.dataset.theme === 'light' ? 'dark' : 'light'
+    // Save before the asynchronous animation so an immediate reload keeps the choice.
+    setManual(true)
+    try { localStorage.setItem(key, next) } catch { /* Keep the in-page selection. */ }
     function apply() {
       root.dataset.theme = next
       setLight(next === 'light')
-      setPreference(next)
-      try { localStorage.setItem(key, next) } catch { /* Keep the in-page selection. */ }
     }
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       apply()

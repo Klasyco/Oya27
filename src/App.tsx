@@ -16,9 +16,9 @@ const features = [
 const nav = [{ route: '/', nav: 'Home' }, ...features, { route: '/dev', nav: 'Developers' }]
 const width = 'mx-auto w-full max-w-[1328px] px-4 sm:px-8 lg:px-12'
 
-function Brand() {
-  return <a href="/" className="inline-flex min-h-11 shrink-0 items-center gap-2.5 font-display text-[23px] font-bold tracking-[-0.07em]" aria-label="Oya27 home">
-    <img src="/logo.svg" alt="" width={36} height={36} className="size-9" />
+function Brand({ compact = false }: { compact?: boolean }) {
+  return <a href="/" className={`inline-flex min-h-11 shrink-0 items-center font-display font-bold tracking-[-0.07em] ${compact ? 'gap-1.5 text-[19px] lg:gap-2.5 lg:text-[23px]' : 'gap-2.5 text-[23px]'}`} aria-label="Oya27 home">
+    <img src="/logo.svg" alt="" width={36} height={36} className={compact ? 'size-7 lg:size-9' : 'size-9'} />
     <span>Oya<span className="brand-gold gold-fill bg-clip-text text-transparent">27</span></span>
   </a>
 }
@@ -32,13 +32,13 @@ function Header({ path }: { path: string }) {
       toggle.current?.focus()
     }
   }} className="relative z-10 border-b border-line bg-ink">
-    <div className={`${width} flex h-16 lg:h-[72px] items-center justify-between gap-2 sm:gap-4`}>
-      <Brand />
+    <div className={`${width} flex h-14 items-center justify-between gap-1 max-sm:px-2 min-[360px]:max-sm:px-3 sm:gap-3 lg:h-[72px] lg:gap-4`}>
+      <Brand compact />
       <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
         {nav.map(item => <a key={item.route} href={item.route} aria-current={path === item.route ? 'page' : undefined} className={`inline-flex min-h-11 items-center rounded-lg px-2 xl:px-3.5 text-sm font-medium ${path === item.route ? 'bg-active text-gold' : 'text-muted hover:bg-glass hover:text-strong'}`}>{item.nav}</a>)}
       </nav>
-      <span className="ml-auto hidden shrink-0 items-center gap-2 rounded-full border border-pill-edge px-3 py-1.5 text-[12px] font-semibold tracking-wide text-pill sm:inline-flex lg:ml-0"><span className="size-1.5 rounded-full bg-[#bb8cfc]" /> 2027 · UTC+1</span>
-      <div className="flex items-center gap-2">
+      <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-pill-edge px-1.5 py-1 text-[10px] font-semibold whitespace-nowrap text-pill min-[360px]:text-[11px] sm:gap-2 sm:px-3 sm:py-1.5 sm:text-[12px] sm:tracking-wide lg:ml-0"><span className="hidden size-1.5 rounded-full bg-[#bb8cfc] min-[360px]:block" /> 2027 · UTC+1</span>
+      <div className="flex items-center gap-1 sm:gap-2">
         <ThemeToggle />
         <button ref={toggle} type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen(!open)} className="grid size-11 place-items-center rounded-lg border border-line-strong lg:hidden">{open ? <X size={20} /> : <Menu size={20} />}</button>
       </div>
