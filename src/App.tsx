@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { ArrowDown, ArrowRight, ArrowUpRight, CodeXml, Globe2, Menu, X } from 'lucide-react'
+import ThemeToggle from '../components/ThemeToggle'
 import Countdown from '../components/Countdown'
 import MenuPreview from '../components/MenuPreview'
 import { CommunityMap, Dev, Wall, Wish, Wrapped } from './experiences'
@@ -18,7 +19,7 @@ const width = 'mx-auto w-full max-w-[1328px] px-4 sm:px-8 lg:px-12'
 function Brand() {
   return <a href="/" className="inline-flex min-h-11 shrink-0 items-center gap-2.5 font-display text-[23px] font-bold tracking-[-0.07em]" aria-label="Oya27 home">
     <img src="/logo.svg" alt="" width={36} height={36} className="size-9" />
-    <span>Oya<span className="gold-fill bg-clip-text text-transparent">27</span></span>
+    <span>Oya<span className="brand-gold gold-fill bg-clip-text text-transparent">27</span></span>
   </a>
 }
 
@@ -30,22 +31,25 @@ function Header({ path }: { path: string }) {
       setOpen(false)
       toggle.current?.focus()
     }
-  }} className="relative z-10 border-b border-white/10 bg-ink">
-    <div className={`${width} flex h-[72px] items-center justify-between gap-5`}>
+  }} className="relative z-10 border-b border-line bg-ink">
+    <div className={`${width} flex h-[72px] items-center justify-between gap-2 sm:gap-4`}>
       <Brand />
       <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
-        {nav.map(item => <a key={item.route} href={item.route} aria-current={path === item.route ? 'page' : undefined} className={`inline-flex min-h-11 items-center rounded-lg px-3.5 text-sm font-medium ${path === item.route ? 'bg-[#2b2035] text-gold' : 'text-muted hover:bg-white/5 hover:text-white'}`}>{item.nav}</a>)}
+        {nav.map(item => <a key={item.route} href={item.route} aria-current={path === item.route ? 'page' : undefined} className={`inline-flex min-h-11 items-center rounded-lg px-3.5 text-sm font-medium ${path === item.route ? 'bg-active text-gold' : 'text-muted hover:bg-glass hover:text-strong'}`}>{item.nav}</a>)}
       </nav>
-      <span className="ml-auto hidden shrink-0 items-center gap-2 rounded-full border border-[#3d2c48] px-3 py-1.5 text-[12px] font-semibold tracking-wide text-[#e5cffa] sm:inline-flex lg:ml-0"><span className="size-1.5 rounded-full bg-[#bb8cfc]" /> 2027 · UTC+1</span>
-      <button ref={toggle} type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen(!open)} className="grid size-11 place-items-center rounded-lg border border-white/15 lg:hidden">{open ? <X size={20} /> : <Menu size={20} />}</button>
+      <span className="ml-auto hidden shrink-0 items-center gap-2 rounded-full border border-pill-edge px-3 py-1.5 text-[12px] font-semibold tracking-wide text-pill sm:inline-flex lg:ml-0"><span className="size-1.5 rounded-full bg-[#bb8cfc]" /> 2027 · UTC+1</span>
+      <div className="flex items-center gap-2">
+        <ThemeToggle />
+        <button ref={toggle} type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen(!open)} className="grid size-11 place-items-center rounded-lg border border-line-strong lg:hidden">{open ? <X size={20} /> : <Menu size={20} />}</button>
+      </div>
     </div>
-    {open && <nav id="mobile-nav" aria-label="Mobile navigation" className={`${width} grid grid-cols-2 gap-1 pb-4 lg:hidden`}>{nav.map(item => <a key={item.route} href={item.route} aria-current={path === item.route ? 'page' : undefined} className={`flex min-h-11 items-center rounded-lg px-3 text-sm ${path === item.route ? 'bg-[#2b2035] text-gold' : 'text-muted'}`}>{item.nav}</a>)}</nav>}
+    {open && <nav id="mobile-nav" aria-label="Mobile navigation" className={`${width} grid grid-cols-2 gap-1 pb-4 lg:hidden`}>{nav.map(item => <a key={item.route} href={item.route} aria-current={path === item.route ? 'page' : undefined} className={`flex min-h-11 items-center rounded-lg px-3 text-sm ${path === item.route ? 'bg-active text-gold' : 'text-muted'}`}>{item.nav}</a>)}</nav>}
   </header>
 }
 
 function Home() {
   return <main id="main" className={`${width} pt-4 sm:pt-8`}>
-    <section aria-labelledby="hero-title" className="relative isolate overflow-hidden rounded-[22px] border border-[#463351] bg-[#1a1027]">
+    <section aria-labelledby="hero-title" className="night relative isolate overflow-hidden rounded-[22px] border border-[#463351] bg-[#1a1027]">
       <div aria-hidden="true" className="absolute inset-0 -z-20 bg-[radial-gradient(ellipse_at_top_right,#51305b,transparent_65%),radial-gradient(ellipse_at_bottom_left,#352344,transparent_70%)]" />
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#120a20_0%,rgba(19,11,28,.93)_18%,rgba(19,11,28,.70)_43%,rgba(19,11,28,.06)_100%),linear-gradient(0deg,#100a19_0%,transparent_40%)]" />
       <div className="px-4 pt-6 pb-4 sm:px-11 sm:pt-10 sm:pb-6 lg:px-[54px] lg:pt-16 lg:pb-8">
@@ -68,17 +72,17 @@ function Home() {
       <h2 id="experiences-title" className="mt-2 font-display text-3xl font-bold tracking-[-0.06em] sm:text-[40px]">What’s the plan?</h2>
       <p className="mt-2 text-sm leading-[1.55] text-muted">Send a wish, look back at your year or leave something behind.</p>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {features.map(({ route, nav: title, description, color, cta }) => <a key={route} href={route} aria-label={title} className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm motion-safe:transition-transform motion-safe:hover:-translate-y-1">
-          <div className="relative grid h-60 place-items-center overflow-hidden rounded-xl bg-[#100d18]">
+        {features.map(({ route, nav: title, description, color, cta }) => <a key={route} href={route} aria-label={title} className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-glass p-4 backdrop-blur-sm motion-safe:transition-transform motion-safe:hover:-translate-y-1">
+          <div className="night relative grid h-60 place-items-center overflow-hidden rounded-xl bg-[#100d18]">
             <MenuPreview route={route} />
           </div>
           <h3 className="mt-4 font-display text-xl font-bold tracking-[-0.045em]">{title}</h3>
           <p className="mt-1 mb-3 text-sm leading-[1.55] text-muted">{description}</p>
-          <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color }}>{cta} <ArrowUpRight size={15} className="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" /></span>
+          <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color: `color-mix(in srgb, ${color} var(--accent-weight), #21112e)` }}>{cta} <ArrowUpRight size={15} className="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" /></span>
         </a>)}
       </div>
     </section>
-    <a href="/dev" className="mb-10 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[#33253f] bg-panel px-4 py-3 text-sm leading-[1.55] text-muted hover:border-[#745587] sm:px-5"><CodeXml size={20} className="text-[#c9a6ff]" /> <span><strong className="text-white">Have a website?</strong> Add the countdown to it.</span><span className="ml-auto flex items-center gap-1.5 font-semibold text-[#d9bbff]">Developer tools <ArrowUpRight size={16} /></span></a>
+    <a href="/dev" className="mb-10 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-footer bg-panel px-4 py-3 text-sm leading-[1.55] text-muted hover:border-[#745587] sm:px-5"><CodeXml size={20} className="text-code" /> <span><strong className="text-strong">Have a website?</strong> Add the countdown to it.</span><span className="ml-auto flex items-center gap-1.5 font-semibold text-dev">Developer tools <ArrowUpRight size={16} /></span></a>
   </main>
 }
 
@@ -88,6 +92,6 @@ export default function App({ route: path }: { route: string }) {
     <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-gold focus:p-3 focus:text-ink">Skip to content</a>
     <Header path={path} />
     {view ? <main id="main" className={`${width} flex-1 pt-8 pb-12 sm:pt-12`}>{view}</main> : <Home />}
-    <footer className="mt-auto border-t border-white/10 bg-ink"><div className={`${width} flex flex-wrap items-center justify-between gap-2 py-4`}><Brand /><p className="text-sm leading-[1.55] text-muted">See you in 2027.</p><a href="/dev" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-gold">Developer tools <ArrowUpRight size={15} /></a></div></footer>
+    <footer className="mt-auto border-t border-line bg-ink"><div className={`${width} flex flex-wrap items-center justify-between gap-2 py-4`}><Brand /><p className="text-sm leading-[1.55] text-muted">See you in 2027.</p><a href="/dev" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-gold">Developer tools <ArrowUpRight size={15} /></a></div></footer>
   </div>
 }

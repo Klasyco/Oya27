@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Download, Link2, MessageCircle, Share2 } from 'lucide-react'
 import { cardHeight, cardLabel, cardLink, cardQuery, palettes, type Card } from '../lib/cards'
 
-const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#725980] bg-[#251a31] px-3 py-2 text-sm font-semibold text-white hover:bg-[#392647] disabled:opacity-70'
+const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-share-edge bg-share px-3 py-2 text-sm font-semibold text-strong hover:bg-button-hover disabled:opacity-70'
 
 async function canvasImage(card: Card) {
   await document.fonts.ready
@@ -185,7 +185,7 @@ export default function ShareButtons({ card }: { card: Card }) {
       </button>
     </div>
     <p className="mt-3 text-center text-sm text-muted">Anyone with the card link can read its contents. {file && (unsupported ? 'WhatsApp downloads the PNG first so you can attach it.' : 'Choose WhatsApp in the share sheet to send the PNG.')}</p>
-    {link && <input aria-label="Card link" readOnly value={link} onFocus={event => event.currentTarget.select()} className="mt-2 min-h-11 w-full rounded-lg border border-[#725980] bg-ink px-3 text-sm" />}
+    {link && <input aria-label="Card link" readOnly value={link} onFocus={event => event.currentTarget.select()} className="mt-2 min-h-11 w-full rounded-lg border border-share-edge bg-ink px-3 text-sm" />}
     <div role="status" className="mt-2 text-center text-sm text-gold">
       {failed ? <button type="button" className="underline" onClick={() => setRetry(n => n + 1)}>Couldn’t prepare PNG. Try again</button> : !file && !status ? 'Preparing PNG…' : status}
       {whatsapp && <> <a className="underline" href={whatsapp} target="_blank" rel="noopener noreferrer">Open WhatsApp</a></>}

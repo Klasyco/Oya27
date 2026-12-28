@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Play, X } from 'lucide-react'
 
-const glass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gold/40 bg-[#100b19]/80 px-4 text-sm font-bold text-gold backdrop-blur-md hover:border-gold'
+const glass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gold/40 bg-video/80 px-4 text-sm font-bold text-gold backdrop-blur-md hover:border-gold'
 
 export default function CelebrationVideo({ autoOpen = false }: { autoOpen?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -50,7 +50,7 @@ export default function CelebrationVideo({ autoOpen = false }: { autoOpen?: bool
     </button>
     <dialog ref={dialog} aria-label="New Year celebration" onCancel={event => { event.preventDefault(); close() }}
       onClick={event => { if (event.target === event.currentTarget) close() }}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-[#070510]/95 p-0 text-white backdrop:bg-black/90 open:grid open:place-items-center">
+      className="night fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-[#070510]/95 p-0 text-strong backdrop:bg-black/90 open:grid open:place-items-center">
       <button type="button" className={`${glass} absolute top-4 right-4 z-10`} onClick={close}>
         <X size={17} aria-hidden="true" /> Close
       </button>

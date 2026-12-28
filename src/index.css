@@ -10,6 +10,33 @@
   --color-panel: #17121f;
   --color-muted: #c0b6cb;
   --color-gold: #f5cb73;
+  --color-strong: #ffffff;
+  --color-surface: #3d2e4c;
+  --color-input-edge: #574568;
+  --color-input: #110d19;
+  --color-placeholder: #b1a3bd;
+  --color-button-edge: #5f4a71;
+  --color-button: #22192d;
+  --color-button-hover: #392647;
+  --color-field: #f1e5f8;
+  --color-heading: #493358;
+  --color-description: #e1d1ec;
+  --color-error: #ffb2bd;
+  --color-track: #32253f;
+  --color-map-edge: #52405d;
+  --color-map: #241c35;
+  --color-share-edge: #725980;
+  --color-share: #251a31;
+  --color-video: #100b19;
+  --color-active: #2b2035;
+  --color-pill-edge: #3d2c48;
+  --color-pill: #e5cffa;
+  --color-footer: #33253f;
+  --color-code: #c9a6ff;
+  --color-dev: #d9bbff;
+  --color-line: #ffffff1a;
+  --color-line-strong: #ffffff26;
+  --color-glass: #ffffff0d;
 }
 
 @utility gold-fill {
@@ -18,12 +45,59 @@
 
 @layer base {
   html {
+    --accent-weight: 100%;
     color-scheme: dark;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  body { background: var(--color-ink); color: #fbf7ff; }
+  body { background: var(--color-ink); color: var(--page-text, #fbf7ff); }
+
+  html[data-theme="light"] {
+    color-scheme: light;
+    --page-text: #21152d;
+    --accent-weight: 42%;
+    --color-ink: #f9f7fc;
+    --color-panel: #ffffff;
+    --color-muted: #61556c;
+    --color-gold: #804a06;
+    --color-strong: #22152e;
+    --color-surface: #dcd3e5;
+    --color-input-edge: #92839f;
+    --color-input: #fbf9fe;
+    --color-placeholder: #71607e;
+    --color-button-edge: #b5a4c7;
+    --color-button: #f6f0fc;
+    --color-button-hover: #ebdff6;
+    --color-field: #32243f;
+    --color-heading: #d7cbe2;
+    --color-description: #574968;
+    --color-error: #ab1735;
+    --color-track: #e4d9ef;
+    --color-map-edge: #b8a9c6;
+    --color-map: #eae5f2;
+    --color-share-edge: #b5a4c7;
+    --color-share: #f6f0fc;
+    --color-video: #fff8e7;
+    --color-active: #f6e9cf;
+    --color-pill-edge: #d5c0e9;
+    --color-pill: #623986;
+    --color-footer: #dcd3e5;
+    --color-code: #65329c;
+    --color-dev: #623986;
+    --color-line: #39204a26;
+    --color-line-strong: #39204a45;
+    --color-glass: #ffffffd9;
+  }
+
+  /* Preserve the artwork and its foreground independently of the page. */
+  .night {
+    color-scheme: dark;
+    color: #fbf7ff;
+    --color-gold: #f5cb73;
+    --color-video: #100b19;
+    --color-strong: white;
+  }
 
   :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
     outline: 2px solid currentColor;
@@ -40,4 +114,71 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+html[data-theme="light"] .brand-gold {
+  background-image: linear-gradient(135deg, #9c5900, #874300 55%, #643400);
+}
+
+html[data-theme="light"] .leaflet-tile-pane { filter: none; }
+html[data-theme="light"] .leaflet-popup-content-wrapper,
+html[data-theme="light"] .leaflet-popup-tip {
+  background: var(--color-panel);
+  color: var(--color-strong);
+}
+html[data-theme="light"] .leaflet-popup a { color: var(--color-dev); }
+
+.theme-track {
+  width: 54px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--color-button-edge);
+  background: var(--color-button);
+  padding: 3px;
+}
+.theme-thumb {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  background: #452e61;
+  color: #fff0bf;
+}
+.theme-thumb svg { grid-area: 1 / 1; }
+.theme-thumb svg:first-child,
+[data-theme="light"] .theme-thumb svg:last-child {
+  opacity: 0;
+  transform: rotate(-55deg) scale(.45);
+}
+[data-theme="light"] .theme-thumb {
+  transform: translateX(24px);
+  background: #f5cb73;
+  color: #492708;
+}
+[data-theme="light"] .theme-thumb svg:first-child {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-thumb, .theme-thumb svg {
+    transition: transform 230ms cubic-bezier(.2,.8,.3,1.15), opacity 180ms, background-color 220ms, color 220ms;
+  }
+  .theme-track { transition: background-color 220ms, border-color 220ms; }
+
+  html.theme-fade :where(body, header, footer, nav, section, article, div, a, p, span, button, form, label, input, textarea, select, dialog):not(.theme-thumb) {
+    transition: background-color 220ms, color 220ms, border-color 220ms;
+  }
+
+  html.theme-reveal::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+  html.theme-reveal::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: reveal-theme 420ms cubic-bezier(.4,0,.2,1) both;
+  }
+}
+
+@keyframes reveal-theme {
+  from { clip-path: circle(0 at var(--theme-x) var(--theme-y)); }
+  to { clip-path: circle(150vmax at var(--theme-x) var(--theme-y)); }
 }

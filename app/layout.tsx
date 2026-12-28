@@ -10,5 +10,17 @@ export const metadata: Metadata = {
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="en"><body>{children}</body></html>
+  return <html lang="en" suppressHydrationWarning>
+    <head>
+      <script dangerouslySetInnerHTML={{ __html: `
+        (() => {
+          let saved
+          try { saved = localStorage.getItem('oya27-theme') } catch {}
+          document.documentElement.dataset.theme = saved === 'light' || saved === 'dark'
+            ? saved : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+        })()
+      ` }} />
+    </head>
+    <body>{children}</body>
+  </html>
 }

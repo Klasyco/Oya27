@@ -10,19 +10,19 @@ import { sanitizeText } from '../lib/sanitize'
 import { categories, reportReasons, spotKeys, spotTypes, type Category, type SpotType } from '../lib/community'
 import { localWish, relationships, wishesByTone, wishOptions } from '../lib/wishes-cache'
 
-const surface = 'min-w-0 rounded-2xl border border-[#3d2e4c] bg-panel p-4 sm:p-6'
-const control = 'mt-1.5 min-h-11 w-full rounded-lg border border-[#574568] bg-[#110d19] px-3 py-2 text-sm text-white placeholder:text-[#b1a3bd]'
+const surface = 'min-w-0 rounded-2xl border border-surface bg-panel p-4 sm:p-6'
+const control = 'mt-1.5 min-h-11 w-full rounded-lg border border-input-edge bg-input px-3 py-2 text-sm text-strong placeholder:text-placeholder'
 const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg gold-fill px-4 text-sm font-bold text-[#261806] hover:brightness-110 disabled:opacity-65'
-const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#5f4a71] bg-[#22192d] px-4 text-sm font-semibold text-white hover:bg-[#392647]'
+const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-button-edge bg-button px-4 text-sm font-semibold text-strong hover:bg-button-hover'
 const pair = 'grid items-start gap-5 lg:grid-cols-2'
-const field = 'block min-w-0 text-sm font-semibold text-[#f1e5f8]'
+const field = 'block min-w-0 text-sm font-semibold text-field'
 
 function Heading({ eyebrow, title, description, icon }: { eyebrow: string; title: string; description: string; icon?: ReactNode }) {
-  return <div className="relative isolate mb-6 overflow-hidden rounded-[22px] border border-[#493358] bg-ink p-5 sm:p-8">
+  return <div className="relative isolate mb-6 overflow-hidden rounded-[22px] border border-heading bg-ink p-5 sm:p-8">
     <a href="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted hover:text-gold"><ArrowLeft size={16} /> Back to countdown</a>
     <div className="mt-2 flex items-center gap-2 text-[12px] font-bold tracking-[0.19em] text-gold">{icon} {eyebrow}</div>
     <h1 className="mt-2 font-display text-[clamp(2.5rem,7vw,4.4rem)] leading-none font-bold tracking-[-0.065em]">{title}</h1>
-    <p className="mt-3 max-w-2xl text-sm leading-[1.55] text-[#e1d1ec] sm:text-base">{description}</p>
+    <p className="mt-3 max-w-2xl text-sm leading-[1.55] text-description sm:text-base">{description}</p>
   </div>
 }
 
@@ -102,7 +102,7 @@ export function Wish() {
         <fieldset className="mt-5 min-w-0"><legend className={field}>Card template</legend><div className="mt-2 flex max-h-48 flex-wrap gap-2 overflow-y-auto p-1 sm:max-h-64">
           {(Object.keys(palettes) as Card['theme'][]).map(key => <button key={key} type="button" aria-pressed={theme === key} onClick={() => setTheme(key)} className={`${secondary} ${theme === key ? 'ring-2 ring-gold' : ''}`}><span className="size-2.5 rounded-full" style={{ background: palettes[key].accent }} /> {palettes[key].label}</button>)}
         </div></fieldset>
-        {error && <p role="alert" className="mt-3 text-sm text-[#ffb2bd]">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
         <button className={`${primary} mt-6`} disabled={busy}>{busy ? 'Creating…' : 'Make my wish'}</button>
       </form>
       <Result card={card} fallback={{ kind: 'wish', title: 'To Amina', from: 'Tobi', theme, text: wishesByTone.Sweet[0] }} />
@@ -152,10 +152,10 @@ export function Wrapped() {
     <div className={pair}>
       <form className={surface} onSubmit={submit}>
         <label htmlFor="wrapped-progress" className="text-sm font-semibold text-gold">Question {step + 1} of {questions.length}</label>
-        <progress id="wrapped-progress" className="mt-2 block h-2 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[#32253f] [&::-webkit-progress-value]:bg-gold [&::-moz-progress-bar]:bg-gold" max={questions.length} value={step + 1} />
+        <progress id="wrapped-progress" className="mt-2 block h-2 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-track [&::-webkit-progress-value]:bg-gold [&::-moz-progress-bar]:bg-gold" max={questions.length} value={step + 1} />
         <h2 tabIndex={-1} ref={focus} id="question" className="mt-5 font-display text-2xl font-bold">{question.prompt}</h2>
         {question.options ? <div className="mt-3 flex flex-wrap gap-2" role="group" aria-labelledby="question">{question.options.map(choice => <button type="button" aria-pressed={answers[step] === choice} key={choice} className={`${secondary} ${answers[step] === choice ? 'ring-2 ring-gold' : ''}`} onClick={() => update(choice)}>{choice}</button>)}</div> : <input key={step} aria-labelledby="question" className={`${control} mt-3`} value={answers[step]} onChange={event => update(event.target.value)} maxLength={step === 0 ? 25 : 75} placeholder={question.placeholder} />}
-        {error && <p role="alert" className="mt-3 text-sm text-[#ffb2bd]">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
         <div className="mt-6 flex flex-wrap items-center gap-2">
           {step > 0 && <button className={secondary} type="button" onClick={() => move(step - 1)}><ArrowLeft size={16} /> Back</button>}
           <button className={primary} disabled={busy}>{busy ? 'Wrapping…' : step === 4 ? 'Make my Wrapped' : 'Next question'} <ArrowRight size={16} /></button>
@@ -208,7 +208,7 @@ function ReportDialog({ target, id, onClose }: { target: 'post' | 'spot'; id: st
   }
 
   return <dialog ref={dialog} onClose={onClose} aria-labelledby="report-title"
-    className={`${surface} m-auto w-[calc(100%-2rem)] max-w-sm text-white backdrop:bg-black/75`}>
+    className={`${surface} m-auto w-[calc(100%-2rem)] max-w-sm text-strong backdrop:bg-black/75`}>
     <h2 id="report-title" className="font-display text-xl font-bold">Report this {target}</h2>
     <p role="status" className="text-sm empty:mt-0 mt-3">{state === 'sent' && 'Thanks. Your report was sent for review.'}</p>
     {state !== 'sent' && <form id="report-form" onSubmit={submit}>
@@ -219,7 +219,7 @@ function ReportDialog({ target, id, onClose }: { target: 'post' | 'spot'; id: st
             {reportReasons.map(reason => <option key={reason}>{reason}</option>)}
           </select>
         </label>
-        {error && <p role="alert" className="mt-2 text-sm text-[#ffb2bd]">{error}</p>}
+        {error && <p role="alert" className="mt-2 text-sm text-error">{error}</p>}
       </form>}
     <div className="mt-5 flex flex-wrap justify-end gap-2">
       <button type="button" className={secondary} onClick={() => dialog.current?.close()}>{state === 'sent' ? 'Done' : 'Cancel'}</button>
@@ -347,7 +347,7 @@ export function Wall() {
       <div className="mt-1 flex flex-wrap justify-between gap-2 text-sm text-muted"><span>Posts are anonymous. Leave out names and contact details.</span><span>{text.length}/240</span></div>
       <fieldset className="mt-4"><legend className={field}>Category</legend><div className="mt-2 flex flex-wrap gap-2">{categories.map(item => <button key={item} type="button" aria-pressed={category === item} className={`${secondary} ${category === item ? 'ring-2 ring-gold' : ''}`} onClick={() => setCategory(item)}>{item}</button>)}</div></fieldset>
       <button className={`${primary} mt-5`} disabled={busy}>{busy ? 'Posting…' : 'Post anonymously'} <ArrowRight size={16} /></button>
-      {error && <p role="alert" className="mt-3 text-sm text-[#ffb2bd]">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
       <p role="status" className="mt-3 text-sm text-gold empty:mt-0">{status}</p>
     </form>
     <div className="mt-7 mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -361,7 +361,7 @@ export function Wall() {
       {announcement && <span key={announcement}>New post on the wall</span>}
     </div>
     <div className="columns-1 gap-4 [overflow-anchor:none] sm:columns-2 lg:columns-3">{visible.map(post => <article key={post.id} className={`${surface} mb-4 break-inside-avoid`}>
-      <span className="rounded-full border px-2.5 py-1 text-[12px] font-semibold" style={{ color: colors[post.category], borderColor: `${colors[post.category]}66` }}>{post.category}</span>
+      <span className="rounded-full border px-2.5 py-1 text-[12px] font-semibold" style={{ color: `color-mix(in srgb, ${colors[post.category]} var(--accent-weight), #21112e)`, borderColor: `${colors[post.category]}66` }}>{post.category}</span>
       <p className="mt-3 text-sm leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">{post.text}</p>
       <div className="mt-1 flex items-center justify-between text-sm text-muted">
         Anonymous
@@ -463,7 +463,7 @@ function MapCanvas({ spots, coords, onPick, onEdit }: {
   }, [map, coords])
 
   return <div className="relative min-w-0">
-    <div ref={node} aria-label="Map of Nigeria and West Africa" className="isolate h-[340px] overflow-hidden rounded-xl border border-[#52405d] !bg-[#241c35] sm:h-[440px] [&_.leaflet-tile-pane]:brightness-[.79] [&_.leaflet-tile-pane]:saturate-[.68]" />
+    <div ref={node} aria-label="Map of Nigeria and West Africa" className="isolate h-[340px] overflow-hidden rounded-xl border border-map-edge !bg-map sm:h-[440px] [&_.leaflet-tile-pane]:brightness-[.79] [&_.leaflet-tile-pane]:saturate-[.68]" />
     {tileState === 'loading' && <p role="status" className="pointer-events-none absolute top-3 right-3 rounded-lg bg-ink/95 px-3 py-2 text-sm text-gold">Loading map…</p>}
     {tileState === 'failed' && <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gold/30 bg-panel p-3 text-sm">
       <p className="min-w-0 flex-1 basis-44">Map couldn’t load fully. You can still search or use your current location.</p>
@@ -534,7 +534,7 @@ function SpotRow({ spot, hidden }: { spot: Spot; hidden: boolean }) {
       <button className={primary} disabled={state !== 'idle'} onClick={rsvp}>{state === 'done' ? "You're going" : state === 'busy' ? 'Saving…' : 'RSVP'}</button>
       <a className={secondary} href={`https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lng}`} target="_blank" rel="noopener noreferrer">Get Directions</a>
     </div>
-    {error && <p role="alert" className="text-sm text-[#ffb2bd]">{error}</p>}
+    {error && <p role="alert" className="text-sm text-error">{error}</p>}
   </li>
 }
 
@@ -630,9 +630,9 @@ function AddressSearch({ spots, onPick }: {
     </div>
     <p role="status" className="mt-2 text-sm text-muted empty:mt-0">{message}</p>
     <p role="status" className="sr-only">{results.length > 0 && `${results.length} search results available`}</p>
-    {!searching && results.length > 0 && <ul className="mt-2 divide-y divide-white/10 rounded-lg border border-white/10">
+    {!searching && results.length > 0 && <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
       {results.map(({ label, lat, lng }, index) => <li key={index}>
-        <button type="button" className="min-h-11 w-full px-3 py-2 text-left text-sm hover:bg-white/10"
+        <button type="button" className="min-h-11 w-full px-3 py-2 text-left text-sm hover:bg-line"
           onClick={() => onPick({ lat, lng, label, recenter: true })}>{label}</button>
       </li>)}
     </ul>}
@@ -777,7 +777,7 @@ export function CommunityMap() {
           </div>
           : <>
             {visibleSpots?.length === 0 && <p role="status" className="mt-2 text-sm text-muted">No places match this filter yet.</p>}
-            <ul className="divide-y divide-white/10">{spots.map(spot => <SpotRow key={spot.id} spot={spot} hidden={filter !== 'all' && spot.type !== filter} />)}</ul>
+            <ul className="divide-y divide-line">{spots.map(spot => <SpotRow key={spot.id} spot={spot} hidden={filter !== 'all' && spot.type !== filter} />)}</ul>
           </>}
       </section>
     </div>
@@ -814,7 +814,7 @@ export function CommunityMap() {
         </div>
       </fieldset>
       <button disabled={busy || locating} className={`${primary} mt-4`}>{busy ? 'Submitting…' : 'Submit for review'}</button>
-      {error && <p role="alert" className="mt-3 text-sm text-[#ffb2bd]">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
       <p role="status" className="mt-3 text-sm text-gold empty:mt-0">{status}</p>
     </form>
     {editing && reporting && <ReportDialog target="spot" id={String(editing.id)} onClose={() => setReporting(false)} />}
@@ -913,7 +913,7 @@ export function Dev() {
     </div>
     <section className={`${surface} mt-5`}>
       <h2 className="font-display text-2xl font-bold">API</h2>
-      <div className="divide-y divide-white/10">
+      <div className="divide-y divide-line">
         {apiExamples.map(({ path, details, query }) => {
           const url = devOrigin + path + query
           return <div key={path} className="flex flex-col items-start gap-3 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
