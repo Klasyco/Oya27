@@ -31,15 +31,14 @@ export function honeypotFilled(scope: 'wall' | 'spots' | 'report', value: unknow
 }
 
 // Reserve both quotas together before any upstream calls. A failed Wall write can release both.
-export function createLimiter(scope: Scope, limit: number, windowMs: number) {
+export function createLimiter(scope: Scope | 'event', limit: number, windowMs: number) {
   const requests = new Map<string, number[]>()
   return async (request: Request) => {
-    const token = await browserToken(scope)
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || request.headers.get('x-real-ip') || 'unknown'
     const address = createHmac('sha256', addressKey).update(ip).digest('hex')
+    const keys = scope === 'event' ? [address] : [address, await browserToken(scope)]
     const now = Date.now()
     const cutoff = now - windowMs
-    const keys = [address, token]
     const buckets = keys.map(key => (requests.get(key) ?? []).filter(time => time > cutoff))
     const full = buckets.findIndex(times => times.length >= limit)
     if (full !== -1) {

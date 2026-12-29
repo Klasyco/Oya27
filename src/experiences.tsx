@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { ArrowLeft, ArrowRight, ArrowUpRight, CodeXml, Copy, Gift, MapPin, MessageCircle, Play } from 'lucide-react'
 import type { Map as LeafletMap } from 'leaflet'
 import { celebrate } from '../components/Fireworks'
+import { track } from '../lib/metrics'
 import SelectField from '../components/SelectField'
 import Skeleton, { CardSkeleton, ListSkeleton } from '../components/Skeleton'
 import CelebrationVideo from '../components/CelebrationVideo'
@@ -55,7 +56,9 @@ async function requestGeneration(route: 'wish-text' | 'wrapped-title', input: Re
     if (!response.ok) return null
     const data = await response.json()
     const value = route === 'wish-text' ? data.text : data.title
-    return typeof value === 'string' && value.trim() ? value : null
+    if (typeof value !== 'string' || !value.trim()) return null
+    const source = data.source === 'cache' ? 'cache' : data.source === 'gemini' ? 'gemini' : 'fallback'
+    return { value, source } as const
   } catch {
     return null
   }
@@ -81,8 +84,9 @@ export function Wish() {
     const { tone, relationship } = options
     const last = lastWish.current
     const previous = last?.tone === tone && last.relationship === relationship ? last.text : ''
-    const text = await requestGeneration('wish-text', { tone, relationship, previous })
-      ?? localWish(tone, relationship, previous)
+    const generated = await requestGeneration('wish-text', { tone, relationship, previous })
+    const text = generated?.value ?? localWish(tone, relationship, previous)
+    track('wish_generated', generated?.source ?? 'fallback')
     lastWish.current = { tone, relationship, text }
     setCard({ kind: 'wish', from, title: `To ${to}`, text, theme })
     setBusy(false)
@@ -143,7 +147,8 @@ export function Wrapped() {
     // Legacy titles still decode old cards verbatim. Keep new offline titles within 3–5 words.
     const offline = wrappedTitle(survived, energy)
     const words = offline.split(/\s+/).length
-    const title = generated ?? (words >= 3 && words <= 5 ? offline : 'My Year in Full')
+    const title = generated?.value ?? (words >= 3 && words <= 5 ? offline : 'My Year in Full')
+    track('wrapped_completed')
     setCard({ kind: 'wrapped', from: '', title, theme: 'purple', text: wrappedText([word, win, survived, song, energy]) })
     setBusy(false)
     celebrate()
@@ -319,6 +324,7 @@ export function Wall() {
       const post = wallPost(data.post)
       if (!post) throw new Error()
       addPosts([post])
+      track('wall_posted')
       setText('')
       setFilter('All')
       setStatus('Your anonymous post is on the wall.')
@@ -579,6 +585,7 @@ function SpotRow({ spot, hidden }: { spot: Spot; hidden: boolean }) {
         setState('done')
         return
       }
+      track('rsvp_clicked')
       const response = await fetch('/api/spots/rsvp', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: spot.id }),
       })
@@ -879,6 +886,7 @@ export function CommunityMap() {
         return
       }
       form.reset()
+      track('map_spot_submitted')
       setEditing(null)
       setCoords(null)
       setStatus("Submitted! We'll review it shortly.")

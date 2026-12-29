@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import 'leaflet/dist/leaflet.css'
 import '../src/index.css'
+import Analytics from '../components/Analytics'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://oya27.vercel.app'),
@@ -22,6 +23,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         })()
       ` }} />
     </head>
-    <body>{children}</body>
+    <body>{children}<Analytics /></body>
   </html>
 }
