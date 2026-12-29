@@ -20,4 +20,22 @@ Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `NEXT_PUBLIC
 - `POST /api/wrapped-title` uses the selected `survived` and `energy` choices. It falls back to the existing rule-based title. Names and free-text answers are excluded from both Gemini prompts.
 - Check the server logs for `WISH_SOURCE` and `WRAPPED_TITLE_SOURCE`. The JSON responses also identify the source. Caches reset when the server instance stops.
 
-The API routes have per-instance request limits. Serverless instances do not share in-memory counters, so configure a shared rate limit at the hosting edge before exposing these routes publicly. Rotate any API key that has been shared in chat or committed.
+## Request limits
+
+Limits apply per running instance. Browser limits use an HttpOnly cookie alongside the IP limit. Photon suggestions and explicit Nominatim searches have separate budgets.
+
+| Route | Limit | Scope |
+| --- | --- | --- |
+| POST `/api/wall` | 3 per 10 minutes | IP and browser |
+| POST `/api/spots`, `/api/report` | 5 each per 10 minutes | IP and browser |
+| GET `/api/geocode` | 5 per 10 seconds | IP and browser |
+| GET `/api/geocode/photon` | 15 per 10 seconds | IP and browser |
+| POST `/api/wish-text`, `/api/wrapped-title` | 10 each per minute | IP |
+| GET `/api/og/wish`, `/api/og/wrapped` | 10 each per minute | IP |
+| GET `/api/countdown` | 60 per minute | IP |
+
+The homepage PNG and home OG route are static. Feed reads and RSVP have no application rate limit. The browser RSVP flag only prevents repeat clicks in that browser. The public Supabase submission and RSVP functions can be called independently of the Next.js handlers. For stronger enforcement, restrict direct RPC access and apply shared quotas at the edge or database. Rotate keys that have been shared in chat or committed.
+
+## Card artwork
+
+The OG routes use the 22 JPEGs in `public/cards/`. Keep the editable source PNGs in `design/cards/` outside the public deployment. The celebration player uses the two 720p videos and posters in `public/videos/`.

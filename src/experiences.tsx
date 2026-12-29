@@ -13,12 +13,13 @@ import { sanitizeText } from '../lib/sanitize'
 import { categories, reportReasons, spotKeys, spotTypes, type Category, type SpotType } from '../lib/community'
 import { localWish, relationships, wishesByTone, wishOptions } from '../lib/wishes-cache'
 
-const surface = 'min-w-0 rounded-2xl border border-surface bg-panel p-4 sm:p-6'
+const surface = 'min-w-0 rounded-2xl border border-surface bg-panel px-3 py-4 sm:p-6'
 const control = 'mt-1.5 block min-h-11 w-full min-w-0 rounded-lg border border-input-edge bg-input px-3 py-2 text-base lg:text-sm text-strong placeholder:text-placeholder'
-const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg gold-fill px-4 text-sm font-bold text-[#261806] hover:brightness-110 disabled:opacity-65'
-const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-button-edge bg-button px-4 text-sm font-semibold text-strong hover:bg-button-hover'
-const pair = 'grid items-start gap-5 lg:grid-cols-2'
-const field = 'block min-w-0 text-sm font-semibold text-field'
+const action = 'inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-2 rounded-lg px-4 py-2 text-center text-sm wrap-anywhere sm:w-auto'
+const primary = `${action} gold-fill font-bold text-[#261806] hover:brightness-110 disabled:opacity-65`
+const secondary = `${action} border border-button-edge bg-button font-semibold text-strong hover:bg-button-hover`
+const pair = 'grid grid-cols-1 items-start gap-3 sm:gap-5 lg:grid-cols-2'
+const field = 'block min-w-0 text-sm font-semibold text-field wrap-anywhere'
 
 function Heading({ eyebrow, title, description, icon }: { eyebrow: string; title: string; description: string; icon?: ReactNode }) {
   return <div className="relative isolate mb-4 overflow-hidden rounded-2xl border border-heading bg-ink px-4 py-3 sm:p-5 lg:mb-6 lg:rounded-[22px] lg:p-8">
@@ -92,7 +93,7 @@ export function Wish() {
     <div className={pair}>
       <form className={surface} onSubmit={submit}>
         <h2 className="mb-4 font-display text-2xl font-bold">Make it personal.</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className={field}>Your name<input required name="from" maxLength={36} className={control} placeholder="e.g. Tobi" /></label>
           <label className={field}>Recipient’s name<input required name="to" maxLength={36} className={control} placeholder="e.g. Amina" /></label>
           <SelectField label="Relationship" name="relationship" options={Object.keys(relationships)} />
@@ -210,7 +211,7 @@ function ReportDialog({ target, id, onClose }: { target: 'post' | 'spot'; id: st
   }
 
   return <dialog ref={dialog} onClose={onClose} aria-labelledby="report-title"
-    className={`${surface} m-auto w-[calc(100%-2rem)] max-w-sm text-strong backdrop:bg-black/75`}>
+    className={`${surface} m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto overscroll-contain text-strong backdrop:bg-black/75`}>
     <h2 id="report-title" className="font-display text-xl font-bold">Report this {target}</h2>
     <p role="status" className="text-sm empty:mt-0 mt-3">{state === 'sent' && 'Thanks. Your report was sent for review.'}</p>
     {state !== 'sent' && <form id="report-form" onSubmit={submit}>
@@ -221,7 +222,7 @@ function ReportDialog({ target, id, onClose }: { target: 'post' | 'spot'; id: st
         </div>
         {error && <p role="alert" className="mt-2 text-sm text-error">{error}</p>}
       </form>}
-    <div className="mt-5 flex flex-wrap justify-end gap-2">
+    <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
       <button type="button" className={secondary} onClick={() => dialog.current?.close()}>{state === 'sent' ? 'Done' : 'Cancel'}</button>
       {state !== 'sent' && <button form="report-form" className={primary} disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Send report'}</button>}
     </div>
@@ -344,7 +345,7 @@ export function Wall() {
     <form onSubmit={submit} className={surface}>
       <input hidden name="website" tabIndex={-1} autoComplete="off" />
       <label className={field}>What are you leaving behind?<textarea className={`${control} block min-h-24 resize-y`} value={text} disabled={busy} maxLength={240} onChange={event => setText(event.target.value)} placeholder="I’m leaving behind…" /></label>
-      <div className="mt-1 flex flex-wrap justify-between gap-2 text-sm text-muted"><span>Posts are anonymous. Leave out names and contact details.</span><span>{text.length}/240</span></div>
+      <div className="mt-2 flex items-start justify-between gap-3 text-sm text-muted"><span>Posts are anonymous. Leave out names and contact details.</span><span className="shrink-0 tabular-nums">{text.length}/240</span></div>
       <div className="mt-4 sm:max-w-xs">
         <SelectField label="Category" options={categories} value={category} onChange={setCategory} />
       </div>
@@ -352,7 +353,7 @@ export function Wall() {
       {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
       <p role="status" className="mt-3 text-sm text-gold empty:mt-0">{status}</p>
     </form>
-    <div className="mt-6 mb-3 flex flex-wrap items-end justify-between gap-3">
+    <div className="mt-6 mb-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
       <h2 className="font-display text-2xl font-bold">On the wall <span className="text-sm text-muted">({visible.length})</span></h2>
       <div className="w-full sm:w-56">
         <SelectField label="Filter by category" options={['All', ...categories] as const} value={filter} onChange={setFilter} />
@@ -369,7 +370,7 @@ export function Wall() {
       <p className="mt-3 text-sm leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">{post.text}</p>
       <div className="mt-1 flex items-center justify-between text-sm text-muted">
         Anonymous
-        <button type="button" className="min-h-11 px-2 text-xs underline-offset-4 hover:text-gold hover:underline" onClick={() => setReportId(post.id)}>Report</button>
+        <button type="button" className="min-h-11 px-2 text-sm underline-offset-4 hover:text-gold hover:underline" onClick={() => setReportId(post.id)}>Report</button>
       </div>
     </article>)}</div>
     {reportId && <ReportDialog target="post" id={reportId} onClose={() => setReportId(null)} />}
@@ -395,7 +396,7 @@ type Coordinates = { lat: number; lng: number; recenter?: boolean; label?: strin
 
 function spotAddress(spot: Spot) {
   const address = parseAddress(spot)
-  return spot.address_text?.trim() || (address ? formatAddress(address) : '')
+  return address ? formatAddress(address) : spot.address_text?.trim() || ''
 }
 
 function MapCanvas({ spots, coords, onPick, onEdit }: {
@@ -602,16 +603,16 @@ function SpotRow({ spot, hidden }: { spot: Spot; hidden: boolean }) {
     }
   }
   const address = spotAddress(spot)
-  const destination = address ? encodeURIComponent(address)
-    : spot.lat != null && spot.lng != null ? `${spot.lat},${spot.lng}` : ''
+  const destination = spot.lat != null && spot.lng != null
+    ? `${spot.lat},${spot.lng}` : encodeURIComponent(address)
   return <li hidden={hidden} className="space-y-2 py-4 wrap-anywhere">
     <div className="flex items-center gap-2 text-sm text-muted">
       <span className="size-3 rounded-full" style={{ backgroundColor: spotColors[spot.type] }} />{spotTypes[spot.type]}
     </div>
     <h3 className="font-display text-lg font-bold">{spot.name}</h3>
     <p className="text-sm text-muted">{spot.area || 'Area to be confirmed'} · {spot.start_time || 'Time to be confirmed'}</p>
-    {address && <p className="text-xs text-muted wrap-anywhere">{address}</p>}
-    {spot.bus_stop && <p className="text-xs text-muted">Closest bus stop: {spot.bus_stop}</p>}
+    {address && <p className="text-sm text-muted wrap-anywhere">{address}</p>}
+    {spot.bus_stop && <p className="text-sm text-muted">Closest bus stop: {spot.bus_stop}</p>}
     <p aria-live="polite" className="text-sm">{count} going</p>
     <div className="flex flex-wrap gap-2">
       <button className={primary} disabled={state !== 'idle'} onClick={rsvp}>{state === 'done' ? "You're going" : state === 'busy' ? 'Saving…' : 'RSVP'}</button>
@@ -743,12 +744,12 @@ function AddressSearch({ onManual, onPick }: {
     input.current?.focus({ preventScroll: true })
   }}>
     <label className={field} htmlFor="place-search">Search for a place or address</label>
-    <div className="flex items-end gap-2">
+    <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
       <input ref={input} id="place-search" type="search" autoComplete="off" maxLength={160} readOnly={searching}
         role="combobox" aria-autocomplete="list" aria-expanded={results.length > 0}
         aria-controls={results.length ? 'address-options' : undefined}
         aria-activedescendant={results[active] ? 'address-option-' + active : undefined}
-        className={`${control} min-w-0`} placeholder="Place, street or city" value={query}
+        className={control} placeholder="Place, street or city" value={query}
         onChange={event => {
           setActive(-1)
           setQuery(event.target.value)
@@ -781,7 +782,7 @@ function AddressSearch({ onManual, onPick }: {
         aria-selected={index === active} onMouseDown={event => event.preventDefault()} onClick={() => choose(item)}
         className="flex min-h-11 cursor-pointer items-center px-3 py-2 text-sm wrap-anywhere hover:bg-button-hover aria-selected:bg-active aria-selected:text-gold">{item.label}</li>)}
     </ul>}
-    {term && <button type="button" className="block min-h-11 text-left text-sm text-gold underline" onClick={() => onManual(query.trim())}>
+    {term && <button type="button" className="block min-h-11 w-full py-2 text-left text-sm text-gold underline sm:w-auto" onClick={() => onManual(query.trim())}>
       Can't find your address? Enter it manually
     </button>}
     <a className="text-xs text-muted underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
@@ -893,7 +894,7 @@ export function CommunityMap() {
       <SelectField label="Filter by place type" options={['all', ...spotKeys] as const} value={filter}
         onChange={setFilter} display={type => type === 'all' ? 'All' : spotTypes[type]} />
     </div>
-    <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.55fr_1fr]">
       <MapCanvas spots={visibleSpots} coords={coords} onPick={pickLocation} onEdit={suggestEdit} />
       <section className={`${surface} lg:min-h-[220px] lg:max-h-[480px] lg:overflow-y-auto`}>
         {!isEmpty && <h2 className="font-display text-xl font-bold">Places to go</h2>}
@@ -927,7 +928,7 @@ export function CommunityMap() {
           setError('')
         }}>Cancel edit</button>
       </div> : <p className="mt-1 text-sm text-muted">Search, tap the map or enter an address manually. We review each place before it appears on the map.</p>}
-      <fieldset disabled={busy} className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
+      <fieldset disabled={busy} className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
         <label className={field}>Event or location name<input className={control} required name="name" maxLength={70} /></label>
         <label className={field}>{manual ? 'Area (optional)' : 'Place or city'}<input className={control} required={!manual} name="area" maxLength={50} /></label>
         <SelectField label="Type" name="type" required options={spotKeys} value={placeType}
@@ -941,7 +942,7 @@ export function CommunityMap() {
             setError('')
           }} /> : <div className="min-w-0 sm:col-span-2">
           <p role="status" className="mb-3 text-sm text-muted">Enter the full address. No map pin needed.</p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {addressKeys.map(key => {
               const optional = key === 'postal_code' || key === 'bus_stop'
               return <label className={field} key={key}>{addressLabels[key]}{optional && ' (optional)'}
@@ -952,11 +953,9 @@ export function CommunityMap() {
           </div>
           <button type="button" className="min-h-11 text-sm text-gold underline" onClick={() => { setManual(null); setError('') }}>Back to address search</button>
         </div>}
-        <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-          <p aria-live="polite" className="min-w-0 text-sm wrap-anywhere text-muted">
-            {coords && `Selected location: ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}${coords.label ? ' · ' + coords.label : ''}`}
-          </p>
-        </div>
+        <p aria-live="polite" className="min-w-0 text-sm wrap-anywhere text-muted empty:-mt-3 sm:col-span-2">
+          {coords && `Selected location: ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}${coords.label ? ' · ' + coords.label : ''}`}
+        </p>
       </fieldset>
       <button disabled={busy} className={`${primary} mt-4`}>{busy ? 'Submitting…' : 'Submit for review'}</button>
       {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
@@ -1037,7 +1036,7 @@ export function Dev() {
       <section className={surface}>
         <h2 className="font-display text-2xl font-bold">Your embed snippet</h2>
         <label className={`${field} mt-3`}>Widget label<input maxLength={48} value={name} onChange={event => setName(event.target.value)} className={control} /></label>
-        <textarea aria-label="Embed code" readOnly rows={4} value={snippet} onClick={event => event.currentTarget.select()} className={`${control} mt-4 resize-y font-mono`} />
+        <textarea aria-label="Embed code" readOnly rows={4} value={snippet} onClick={event => event.currentTarget.select()} className={`${control} mt-4 max-h-72 min-h-40 field-sizing-content resize-y font-mono wrap-anywhere sm:min-h-28`} />
         <DevCopyButton className={`${primary} mt-3`} value={snippet} label="Copy snippet" />
         <p className="mt-4 text-sm text-muted">Paste it where you want the widget to appear.</p>
       </section>
@@ -1068,10 +1067,10 @@ export function Dev() {
         {apiExamples.map(({ path, details, query }) => {
           const url = devOrigin + path + query
           return <div key={path} className="flex flex-col items-start gap-3 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0 text-sm">
+            <div className="min-w-0 max-w-full text-sm wrap-anywhere">
               <code className="font-semibold text-gold">GET {path}</code>
               <p className="mt-1 text-muted">{details}</p>
-              <a href={url} className="mt-1 block text-xs text-muted underline [overflow-wrap:anywhere]" target="_blank" rel="noreferrer">{url}</a>
+              <a href={url} className="mt-1 block text-sm text-muted underline" target="_blank" rel="noreferrer">{url}</a>
             </div>
             <DevCopyButton className={`${secondary} shrink-0`} value={url} label="Copy URL" />
           </div>

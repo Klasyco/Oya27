@@ -17,7 +17,7 @@ public/og-home.png   -filter -diff -merge -text
 public/favicon.png   -filter -diff -merge -text
 # Deploy the actual backgrounds even on builders without Git LFS.
 public/cards/*.jpg   -filter -diff -merge -text
-public/cards/*.png   -filter -diff -merge -text
+design/cards/*.png   -filter -diff -merge -text
 *.webp               filter=lfs diff=lfs merge=lfs -text
 *.psd                filter=lfs diff=lfs merge=lfs -text
 *.ai                 filter=lfs diff=lfs merge=lfs -text

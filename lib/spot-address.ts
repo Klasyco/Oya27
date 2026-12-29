@@ -19,5 +19,6 @@ export function parseAddress(value: unknown): Address | null {
 }
 
 export function formatAddress({ street, city, state, country, postal_code }: Address) {
-  return [street, city, state, postal_code, country].filter(Boolean).join(', ')
+  const region = city.trim().toLowerCase() === state.trim().toLowerCase() ? '' : state
+  return [street, city, region, postal_code, country].map(part => part.trim()).filter(Boolean).join(', ')
 }

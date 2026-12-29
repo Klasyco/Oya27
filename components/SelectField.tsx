@@ -95,7 +95,7 @@ export default function SelectField<T extends string>({
     else choose(options[active])
   }
 
-  return <div className="min-w-0 text-sm font-semibold">
+  return <div className="min-w-0 text-sm font-semibold wrap-anywhere">
     {!labelId && <label id={id + '-label'} htmlFor={id} className="block text-field">{label}</label>}
     {name && <input type="hidden" name={name} value={selected} disabled={disabled} />}
     <button type="button" id={id} ref={button} role="combobox" disabled={disabled}
@@ -103,15 +103,15 @@ export default function SelectField<T extends string>({
       aria-controls={open ? listId : undefined} aria-activedescendant={open ? listId + active : undefined}
       onKeyDown={navigate} onClick={() => setActive(open ? null : current)}
       className="mt-1.5 flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-input-edge bg-input px-3 py-2 text-left text-base text-strong aria-expanded:border-gold lg:text-sm">
-      <span className="truncate">{selected ? display(selected) : placeholder}</span>
+      <span className="min-w-0">{selected ? display(selected) : placeholder}</span>
       <ChevronDown aria-hidden size={18} className={`shrink-0 text-gold motion-safe:transition-transform ${open ? 'rotate-180' : ''}`} />
     </button>
     {open && <ul id={listId} ref={list} role="listbox" aria-label={label}
       className="fixed z-[1100] overflow-y-auto overscroll-contain rounded-xl border border-input-edge bg-panel p-1 text-strong shadow-xl">
       {options.map((option, i) => <li key={option} id={listId + i} role="option" aria-selected={option === selected}
         onMouseDown={event => event.preventDefault()} onClick={() => choose(option)}
-        className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 hover:bg-button-hover ${i === active ? 'bg-active text-gold' : ''}`}>
-        {display(option)}{option === selected && <Check aria-hidden size={17} className="shrink-0 text-gold" />}
+        className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 hover:bg-button-hover ${i === active ? 'bg-active text-gold' : ''}`}>
+        <span className="min-w-0">{display(option)}</span>{option === selected && <Check aria-hidden size={17} className="shrink-0 text-gold" />}
       </li>)}
     </ul>}
   </div>
