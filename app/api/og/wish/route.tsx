@@ -1,8 +1,8 @@
-import { clean, Lines, png, Watermark } from '../../../../lib/og'
+import { clean, Lines, loadBackground, png, Watermark } from '../../../../lib/og'
 import { enforceRateLimit } from '../../../../lib/rate-limit'
 import { palettes, wishTemplate, type WishTemplate } from '../../../../lib/wish-templates'
 
-export const runtime = 'edge'
+export const runtime = 'nodejs'
 
 const themes = {
   gold: { base: '#100b08', glow: '#503016', accent: '#ffda88', rule: '#966835' },
@@ -27,24 +27,6 @@ const backgrounds: Record<WishTemplate, string> = {
   concert: 'bg17-concert-stage.jpg',
   vigil: 'bg18-vigil-candlelight.jpg',
   'afro-luxury': 'bg19-afro-luxury.jpg',
-}
-
-async function loadBackground(file: string) {
-  try {
-    const url = new URL('/cards/' + file, process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000')
-    const response = await fetch(url, { signal: AbortSignal.timeout(3000) })
-    if (!response.ok) return null
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    // Reject HTML error pages, Git LFS pointers and incomplete JPEGs.
-    if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes.at(-2) !== 0xff || bytes.at(-1) !== 0xd9) return null
-    let binary = ''
-    for (let i = 0; i < bytes.length; i += 8192) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
-    }
-    return 'data:image/jpeg;base64,' + btoa(binary)
-  } catch {
-    return null
-  }
 }
 
 export async function GET(request: Request) {

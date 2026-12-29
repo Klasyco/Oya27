@@ -1,8 +1,8 @@
-import { clean, Lines, png, Watermark } from '../../../../lib/og'
+import { clean, Lines, loadBackground, png, Watermark } from '../../../../lib/og'
 import { enforceRateLimit } from '../../../../lib/rate-limit'
 import { parseCard } from '../../../../lib/cards'
 
-export const runtime = 'edge'
+export const runtime = 'nodejs'
 
 const fields = [
   ['word', 'ONE WORD'],
@@ -25,36 +25,6 @@ function backgroundsFor(survived: string, energy: string) {
   if (['purple', 'peace'].includes(mood)) return [purple]
   if (challenge === 'health') return ['bg22-wrapped-emerald.jpg', gold]
   return [gold]
-}
-
-// Concurrent renders of the same artwork should share the fetch and its fallback.
-// Only fixed background filenames are keys. Never cache card data or failed loads.
-const pendingBackgrounds = new Map<string, Promise<string | null>>()
-
-function loadBackground(file: string) {
-  const pending = pendingBackgrounds.get(file)
-  if (pending) return pending
-  const request = fetchBackground(file).finally(() => pendingBackgrounds.delete(file))
-  pendingBackgrounds.set(file, request)
-  return request
-}
-
-async function fetchBackground(file: string) {
-  try {
-    const url = new URL('/cards/' + file, process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000')
-    const response = await fetch(url, { signal: AbortSignal.timeout(3000) })
-    if (!response.ok) return null
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    // Reject HTML error pages, Git LFS pointers and incomplete JPEGs.
-    if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes.at(-2) !== 0xff || bytes.at(-1) !== 0xd9) return null
-    let binary = ''
-    for (let i = 0; i < bytes.length; i += 8192) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
-    }
-    return 'data:image/jpeg;base64,' + btoa(binary)
-  } catch {
-    return null
-  }
 }
 
 export async function GET(request: Request) {

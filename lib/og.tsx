@@ -1,6 +1,24 @@
 import { ImageResponse } from '@vercel/og'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { ReactElement } from 'react'
 import { sanitizeText } from './sanitize'
+
+// Callers select a filename from their fixed template maps, never from raw query text.
+export async function loadBackground(filename: string) {
+  try {
+    const bytes = await readFile(join(process.cwd(), 'public', 'cards', filename))
+    if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes.at(-2) !== 0xff || bytes.at(-1) !== 0xd9) {
+      throw new Error('Invalid or incomplete JPEG')
+    }
+    return 'data:image/jpeg;base64,' + bytes.toString('base64')
+  } catch (error) {
+    console.error('[og] Background read failed', {
+      filename, error: error instanceof Error ? error.message : String(error),
+    })
+    return null
+  }
+}
 
 // Static TTF versions from Google Fonts. Satori cannot use the browser's WOFF2 stylesheet.
 const faces = [
