@@ -3,8 +3,10 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, CodeXml, Copy, Gift, MapPin, Messa
 import type { Map as LeafletMap } from 'leaflet'
 import { celebrate } from '../components/Fireworks'
 import SelectField from '../components/SelectField'
+import Skeleton, { CardSkeleton, ListSkeleton } from '../components/Skeleton'
 import CelebrationVideo from '../components/CelebrationVideo'
 import ShareButtons, { CardPreview } from '../components/ShareButtons'
+import { addressKeys, addressLabels, formatAddress, parseAddress, type Address } from '../lib/spot-address'
 import { wrappedText, palettes, parseCard, type Card } from '../lib/cards'
 import { energyOptions, survivedOptions, wrappedTitle } from '../lib/wrapped'
 import { sanitizeText } from '../lib/sanitize'
@@ -27,11 +29,11 @@ function Heading({ eyebrow, title, description, icon }: { eyebrow: string; title
   </div>
 }
 
-function Result({ card, fallback }: { card: Card | null; fallback: Card }) {
+function Result({ card, fallback, busy }: { card: Card | null; fallback: Card; busy: boolean }) {
   return <section className={surface}>
-    <p role="status" className="mb-4 text-center text-sm font-semibold text-muted">{card ? 'Your card is ready' : 'Card preview'}</p>
-    <CardPreview card={card ?? fallback} />
-    {card && <ShareButtons key={JSON.stringify(card)} card={card} />}
+    <p role="status" className="mb-4 text-center text-sm font-semibold text-muted">{busy ? 'Creating your card…' : card ? 'Your card is ready' : 'Card preview'}</p>
+    {busy ? <CardSkeleton wrapped={fallback.kind === 'wrapped'} /> : <CardPreview card={card ?? fallback} />}
+    {!busy && card && <ShareButtons key={JSON.stringify(card)} card={card} />}
   </section>
 }
 
@@ -103,7 +105,7 @@ export function Wish() {
         {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
         <button className={`${primary} mt-6`} disabled={busy}>{busy ? 'Creating…' : 'Make my wish'}</button>
       </form>
-      <Result card={card} fallback={{ kind: 'wish', title: 'To Amina', from: 'Tobi', theme, text: wishesByTone.Sweet[0] }} />
+      <Result busy={busy} card={card} fallback={{ kind: 'wish', title: 'To Amina', from: 'Tobi', theme, text: wishesByTone.Sweet[0] }} />
     </div>
   </>
 }
@@ -161,7 +163,7 @@ export function Wrapped() {
           {card && <button type="button" className={secondary} onClick={() => { window.history.replaceState(window.history.state, '', window.location.pathname); setCard(null); setAnswers(['', '', '', '', '']); move(0) }}>Start over</button>}
         </div>
       </form>
-      <Result card={card} fallback={{ kind: 'wrapped', from: '', title: 'Plot Twist Champion', theme: 'purple', text: 'My 2026 in a word: Growth\nBiggest win: Showing up for myself\nI survived: All of the above\nOn repeat: Essence\n2027 energy: Peace' }} />
+      <Result busy={busy} card={card} fallback={{ kind: 'wrapped', from: '', title: 'Plot Twist Champion', theme: 'purple', text: 'My 2026 in a word: Growth\nBiggest win: Showing up for myself\nI survived: All of the above\nOn repeat: Essence\n2027 energy: Peace' }} />
     </div>
   </>
 }
@@ -356,9 +358,9 @@ export function Wall() {
         <SelectField label="Filter by category" options={['All', ...categories] as const} value={filter} onChange={setFilter} />
       </div>
     </div>
-    {posts.length === 0 && <p role="status" className="text-sm text-muted">
-      {feed === 'ready' ? 'The wall is quiet. Leave something in 2026.' : feed === 'error' ? 'Couldn’t load the wall. Please try again later.' : 'Loading posts…'}
-    </p>}
+    {posts.length === 0 && (feed === 'loading' ? <ListSkeleton wall /> : <p role="status" className="text-sm text-muted">
+      {feed === 'ready' ? 'The wall is quiet. Leave something in 2026.' : 'Couldn’t load the wall. Please try again later.'}
+    </p>)}
     <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
       {announcement && <span key={announcement}>New post on the wall</span>}
     </div>
@@ -378,17 +380,23 @@ const spotColors: Record<SpotType, string> = {
   church: '#a78bfa', club: '#f472b6', fireworks: '#fbbf24', party: '#fb7185', concert: '#fb923c',
   beach: '#22d3ee', rooftop: '#60a5fa', vigil: '#c4b5fd', 'house-party': '#a3e635', other: '#34d399',
 }
-type Spot = {
+type Spot = Partial<Record<keyof Address, string | null>> & {
   id: string | number
   name: string
   type: SpotType
   area: string | null
-  lat: number
-  lng: number
+  address_text?: string | null
+  lat: number | null
+  lng: number | null
   start_time: string | null
   rsvp_count: number | null
 }
 type Coordinates = { lat: number; lng: number; recenter?: boolean; label?: string }
+
+function spotAddress(spot: Spot) {
+  const address = parseAddress(spot)
+  return spot.address_text?.trim() || (address ? formatAddress(address) : '')
+}
 
 function MapCanvas({ spots, coords, onPick, onEdit }: {
   onEdit: (spot: Spot) => void
@@ -400,21 +408,19 @@ function MapCanvas({ spots, coords, onPick, onEdit }: {
   const [map, setMap] = useState<{ instance: LeafletMap; L: typeof import('leaflet') } | null>(null)
   const tiles = useRef<import('leaflet').TileLayer | null>(null)
   const [tileState, setTileState] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
+    const container = node.current
+    if (!container) return
     let alive = true
+    let frame = 0
+    let observer: ResizeObserver | undefined
     let instance: LeafletMap | undefined
     void import('leaflet').then(L => {
-      if (!alive || !node.current) return
-      const motion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      instance = L.map(node.current, {
-        scrollWheelZoom: false, zoomAnimation: motion, fadeAnimation: motion, markerZoomAnimation: motion, inertia: motion,
-      }).setView([9.0820, 8.6753], 6)
-      instance.on('click', event => {
-        const { lat, lng } = event.latlng.wrap()
-        if (Math.abs(lat) <= 90) onPick({ lat, lng })
-      })
+      if (!alive) return
       const failedTiles = new Set<HTMLElement>()
-      const layer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      const layer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        subdomains: ['a', 'b', 'c'],
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         maxZoom: 19,
       })
@@ -422,21 +428,78 @@ function MapCanvas({ spots, coords, onPick, onEdit }: {
         if (alive) setTileState(failedTiles.size ? 'failed' : layer.isLoading() ? 'loading' : 'ready')
       }
       layer.on('loading load', updateTiles)
-      layer.on('tileerror', event => { failedTiles.add(event.tile); updateTiles() })
+      layer.on('tileerror', event => {
+        if (!alive) return
+        // Log once per failure group without recording the viewed coordinates.
+        if (!failedTiles.size) console.warn('[map] OpenStreetMap tile failed', { zoom: event.coords.z })
+        failedTiles.add(event.tile)
+        updateTiles()
+      })
       layer.on('tileunload', event => { if (failedTiles.delete(event.tile)) updateTiles() })
-      tiles.current = layer.addTo(instance)
-      setMap({ instance, L })
-    }).catch(() => { if (alive) setTileState('failed') })
-    return () => { alive = false; tiles.current = null; instance?.remove() }
-  }, [onPick])
+      function resize() {
+        cancelAnimationFrame(frame)
+        frame = requestAnimationFrame(() => instance?.invalidateSize({ animate: false, debounceMoveend: true }))
+      }
+      const layout = () => {
+        if (!alive || !container.clientWidth || !container.clientHeight) return
+        if (!instance) {
+          const motion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          instance = L.map(container, {
+            scrollWheelZoom: false, zoomAnimation: motion, fadeAnimation: motion, markerZoomAnimation: motion, inertia: motion,
+          }).setView([9.0820, 8.6753], 6)
+          instance.on('click', event => {
+            const { lat, lng } = event.latlng.wrap()
+            if (Math.abs(lat) <= 90) onPick({ lat, lng })
+          })
+          tiles.current = layer.addTo(instance)
+          setMap({ instance, L })
+        }
+        resize()
+      }
+      if (typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(layout)
+        observer.observe(container)
+      }
+      layout()
+    }).catch(() => {
+      if (!alive) return
+      console.warn('[map] Leaflet initialization failed')
+      setTileState('failed')
+    })
+    return () => {
+      alive = false
+      observer?.disconnect()
+      cancelAnimationFrame(frame)
+      tiles.current = null
+      instance?.remove()
+    }
+  }, [onPick, attempt])
+
+  function retryMap() {
+    setTileState('loading')
+    if (!tiles.current) {
+      setAttempt(value => value + 1)
+      return
+    }
+    // Retry via OSM's canonical host, preserving the current view and markers.
+    tiles.current.setUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png', false)
+  }
 
   useEffect(() => {
     if (!map || !spots) return
     const { instance, L } = map
     const pins = L.layerGroup().addTo(instance)
     for (const spot of spots) {
+      if (spot.lat == null || spot.lng == null) continue
       const label = document.createElement('span')
       label.textContent = [spot.name, spot.area, spot.start_time].filter(Boolean).join(' · ')
+      for (const line of [spotAddress(spot), spot.bus_stop && 'Closest bus stop: ' + spot.bus_stop]) {
+        if (!line) continue
+        const address = document.createElement('small')
+        address.className = 'block wrap-anywhere'
+        address.textContent = line
+        label.append(address)
+      }
       const edit = document.createElement('a')
       edit.href = '#submit-place'
       edit.className = 'flex min-h-11 items-center underline'
@@ -460,16 +523,29 @@ function MapCanvas({ spots, coords, onPick, onEdit }: {
     if (!map || !coords) return
     const { lat, lng } = coords
     if (coords.recenter) map.instance.setView([lat, lng], Math.max(15, map.instance.getZoom()), { animate: false })
-    const marker = map.L.circleMarker([lat, lng], { color: 'white', fillColor: '#171020', fillOpacity: 1, radius: 8, interactive: false }).addTo(map.instance)
+    const icon = map.L.divIcon({
+      className: 'flex items-center justify-center',
+      html: '<span class="block size-5 rounded-full border-2 border-white bg-[#171020] shadow-md"></span>',
+      iconSize: [40, 40], iconAnchor: [20, 20],
+    })
+    const marker = map.L.marker([lat, lng], { icon, draggable: true, title: 'Drag to adjust location', zIndexOffset: 1000 })
+      .addTo(map.instance)
+    marker.on('dragend', () => {
+      const point = marker.getLatLng().wrap()
+      if (Math.abs(point.lat) <= 90) onPick({ lat: point.lat, lng: point.lng })
+    })
     return () => { marker.remove() }
-  }, [map, coords])
+  }, [map, coords, onPick])
 
   return <div className="relative min-w-0">
-    <div ref={node} aria-label="Map of Nigeria and West Africa" className="isolate h-[clamp(260px,42svh,340px)] overflow-hidden rounded-xl border border-map-edge !bg-map sm:h-[440px] [&_.leaflet-tile-pane]:brightness-[.79] [&_.leaflet-tile-pane]:saturate-[.68]" />
-    {tileState === 'loading' && <p role="status" className="pointer-events-none absolute top-3 right-3 rounded-lg bg-ink/95 px-3 py-2 text-sm text-gold">Loading map…</p>}
+    <div className="relative h-[360px] w-full rounded-xl bg-map sm:h-[420px] lg:h-[480px]">
+      {tileState === 'loading' && <Skeleton className="pointer-events-none absolute inset-0" />}
+      <div ref={node} aria-label="Map of Nigeria and West Africa" className="relative isolate h-full w-full overflow-hidden rounded-xl border border-map-edge !bg-transparent [&_.leaflet-tile-pane]:brightness-[.79] [&_.leaflet-tile-pane]:saturate-[.68]" />
+    </div>
+    {tileState === 'loading' && <p role="status" className="pointer-events-none absolute top-3 right-3 z-10 rounded-lg bg-ink/95 px-3 py-2 text-sm text-gold">Loading map…</p>}
     {tileState === 'failed' && <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gold/30 bg-panel p-3 text-sm">
-      <p className="min-w-0 flex-1 basis-44">Map couldn’t load fully. You can still search or use your current location.</p>
-      {tiles.current && <button type="button" className={secondary} onClick={() => tiles.current?.redraw()}>Retry map</button>}
+      <p className="min-w-0 flex-1 basis-44">Map couldn’t load fully. You can still search for an address.</p>
+      <button type="button" className={secondary} onClick={retryMap}>Retry map</button>
     </div>}
   </div>
 }
@@ -525,16 +601,21 @@ function SpotRow({ spot, hidden }: { spot: Spot; hidden: boolean }) {
       setState('idle')
     }
   }
+  const address = spotAddress(spot)
+  const destination = address ? encodeURIComponent(address)
+    : spot.lat != null && spot.lng != null ? `${spot.lat},${spot.lng}` : ''
   return <li hidden={hidden} className="space-y-2 py-4 wrap-anywhere">
     <div className="flex items-center gap-2 text-sm text-muted">
       <span className="size-3 rounded-full" style={{ backgroundColor: spotColors[spot.type] }} />{spotTypes[spot.type]}
     </div>
     <h3 className="font-display text-lg font-bold">{spot.name}</h3>
     <p className="text-sm text-muted">{spot.area || 'Area to be confirmed'} · {spot.start_time || 'Time to be confirmed'}</p>
+    {address && <p className="text-xs text-muted wrap-anywhere">{address}</p>}
+    {spot.bus_stop && <p className="text-xs text-muted">Closest bus stop: {spot.bus_stop}</p>}
     <p aria-live="polite" className="text-sm">{count} going</p>
     <div className="flex flex-wrap gap-2">
       <button className={primary} disabled={state !== 'idle'} onClick={rsvp}>{state === 'done' ? "You're going" : state === 'busy' ? 'Saving…' : 'RSVP'}</button>
-      <a className={secondary} href={`https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lng}`} target="_blank" rel="noopener noreferrer">Get Directions</a>
+      {destination && <a className={secondary} href={`https://www.google.com/maps/dir/?api=1&destination=${destination}`} target="_blank" rel="noopener noreferrer">Get Directions</a>}
     </div>
     {error && <p role="alert" className="text-sm text-error">{error}</p>}
   </li>
@@ -549,37 +630,86 @@ async function geocode(q: string, city: string, signal: AbortSignal) {
   return results.slice(0, 5).map(({ lat, lng, displayName }) => ({ lat, lng, label: displayName }))
 }
 
-function AddressSearch({ spots, onPick }: {
-  spots: Spot[] | null
+function AddressSearch({ onManual, onPick }: {
+  onManual: (address: string) => void
   onPick: (point: Coordinates) => void
 }) {
-  type Place = { label: string; lat: number; lng: number }
+  type Place = { label: string; lat: number; lng: number; city?: string }
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Place[]>([])
-  const [recent, setRecent] = useState<Place[]>([])
+  const container = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState('')
   const [searching, setSearching] = useState(false)
   const [suggest, setSuggest] = useState(false)
+  const [active, setActive] = useState(-1)
+  const input = useRef<HTMLInputElement>(null)
   const pending = useRef<AbortController | null>(null)
   const term = query.trim().toLowerCase()
 
   useEffect(() => () => pending.current?.abort(), [])
 
+  const dismiss = useCallback(() => {
+    pending.current?.abort()
+    setActive(-1)
+    setSuggest(false)
+    setResults([])
+    setMessage('')
+  }, [])
+
   useEffect(() => {
-    if (!suggest || term.length < 2) return
-    const timer = setTimeout(() => {
-      const local = (spots ?? []).map(({ name, area, lat, lng }) => ({
-        label: [name, area].filter(Boolean).join(', '), lat, lng,
-      }))
-      setResults([...recent, ...local].filter(place => place.label.toLowerCase().includes(term)).slice(0, 5))
-    }, 600)
-    return () => clearTimeout(timer)
-  }, [term, spots, recent, suggest])
+    if (!suggest && !results.length && !searching) return
+    function outside(event: Event) {
+      if (event.target instanceof Node && !container.current?.contains(event.target)) dismiss()
+    }
+    document.addEventListener('pointerdown', outside, true)
+    document.addEventListener('focusin', outside)
+    return () => {
+      document.removeEventListener('pointerdown', outside, true)
+      document.removeEventListener('focusin', outside)
+    }
+  }, [suggest, results.length, searching, dismiss])
+
+  useEffect(() => {
+    if (active >= 0) document.getElementById('address-option-' + active)?.scrollIntoView({ block: 'nearest' })
+  }, [active])
+
+  useEffect(() => {
+    if (!suggest || term.length < 3) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const timer = setTimeout(async () => {
+      let places: Place[] = []
+      let guidance = 'No suggestions. Try Search or enter the address manually.'
+      try {
+        const params = new URLSearchParams({ q: query.trim() })
+        const response = await fetch('/api/geocode/photon?' + params, { signal })
+        if (!response.ok) throw new Error('Suggestions unavailable')
+        places = (await response.json()).results
+      } catch {
+        guidance = 'Suggestions are unavailable. Try Search or enter the address manually.'
+      }
+      if (signal.aborted) return
+      setActive(-1)
+      setResults(places)
+      setMessage(places.length ? '' : guidance)
+    }, 300)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [term, query, suggest])
+
+  function choose(place: Place) {
+    dismiss()
+    const area = input.current?.form?.elements.namedItem('area')
+    if (area instanceof HTMLInputElement && !area.value.trim()) {
+      area.value = (place.city || place.label).slice(0, area.maxLength)
+    }
+    onPick({ lat: place.lat, lng: place.lng, label: place.label, recenter: true })
+  }
 
   async function search(form: HTMLFormElement | null) {
     if (pending.current || term.length < 2) return
     const controller = new AbortController()
     pending.current = controller
+    setActive(-1)
     setSuggest(false)
     setSearching(true)
     setResults([])
@@ -596,34 +726,47 @@ function AddressSearch({ spots, onPick }: {
           places = await geocode(simplified, city, controller.signal)
         }
       }
+      if (controller.signal.aborted) return
       setResults(places)
-      setRecent(previous => [...places, ...previous.filter(p => !places.some(item => item.label === p.label))].slice(0, 25))
-      setMessage(places.length ? '' : 'No matches found. Try a landmark + city, tap the map, or use your current location.')
+      setMessage(places.length ? '' : 'No matches found. Try a landmark + city or enter the address manually.')
     } catch {
-      if (!controller.signal.aborted) setMessage('Search is busy — tap the map or use your current location.')
+      if (!controller.signal.aborted) setMessage('Search is busy — tap the map or enter the address manually.')
     } finally {
       pending.current = null
       setSearching(false)
     }
   }
-  return <div className="min-w-0 sm:col-span-2" onKeyDown={event => {
+  return <div ref={container} className="min-w-0 sm:col-span-2" onKeyDown={event => {
     if (event.key !== 'Escape' || (!results.length && !message && !searching && !suggest)) return
     event.preventDefault()
-    pending.current?.abort()
-    setSuggest(false)
-    setResults([])
-    setMessage('')
-    event.currentTarget.querySelector('input')?.focus({ preventScroll: true })
+    dismiss()
+    input.current?.focus({ preventScroll: true })
   }}>
     <label className={field} htmlFor="place-search">Search for a place or address</label>
     <div className="flex items-end gap-2">
-      <input id="place-search" type="search" autoComplete="off" maxLength={160} readOnly={searching}
+      <input ref={input} id="place-search" type="search" autoComplete="off" maxLength={160} readOnly={searching}
+        role="combobox" aria-autocomplete="list" aria-expanded={results.length > 0}
+        aria-controls={results.length ? 'address-options' : undefined}
+        aria-activedescendant={results[active] ? 'address-option-' + active : undefined}
         className={`${control} min-w-0`} placeholder="Place, street or city" value={query}
-        onChange={event => { setQuery(event.target.value); setSuggest(true); setResults([]); setMessage('') }}
+        onChange={event => {
+          setActive(-1)
+          setQuery(event.target.value)
+          setSuggest(true)
+          setResults([])
+          setMessage('')
+        }}
         onKeyDown={event => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+          if (event.nativeEvent.isComposing) return
+          if (results.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
             event.preventDefault()
-            void search(event.currentTarget.form)
+            setActive(index => event.key === 'ArrowDown'
+              ? (index + 1) % results.length
+              : index <= 0 ? results.length - 1 : index - 1)
+          } else if (event.key === 'Enter') {
+            event.preventDefault()
+            if (results[active]) choose(results[active])
+            else void search(event.currentTarget.form)
           }
         }} />
       <button type="button" className={secondary} disabled={searching || term.length < 2} onClick={event => void search(event.currentTarget.form)}>
@@ -632,12 +775,15 @@ function AddressSearch({ spots, onPick }: {
     </div>
     <p role="status" className="mt-2 text-sm text-muted empty:mt-0">{message}</p>
     <p role="status" className="sr-only">{results.length > 0 && `${results.length} search results available`}</p>
-    {!searching && results.length > 0 && <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
-      {results.map(({ label, lat, lng }, index) => <li key={index}>
-        <button type="button" className="min-h-11 w-full px-3 py-2 text-left text-sm hover:bg-line"
-          onClick={() => onPick({ lat, lng, label, recenter: true })}>{label}</button>
-      </li>)}
+    {!searching && results.length > 0 && <ul id="address-options" role="listbox" aria-label="Address results"
+      className="mt-2 max-h-60 overflow-y-auto overscroll-contain divide-y divide-line rounded-lg border border-input-edge bg-panel">
+      {results.map((item, index) => <li key={index} id={'address-option-' + index} role="option"
+        aria-selected={index === active} onMouseDown={event => event.preventDefault()} onClick={() => choose(item)}
+        className="flex min-h-11 cursor-pointer items-center px-3 py-2 text-sm wrap-anywhere hover:bg-button-hover aria-selected:bg-active aria-selected:text-gold">{item.label}</li>)}
     </ul>}
+    {term && <button type="button" className="block min-h-11 text-left text-sm text-gold underline" onClick={() => onManual(query.trim())}>
+      Can't find your address? Enter it manually
+    </button>}
     <a className="text-xs text-muted underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
   </div>
 }
@@ -653,8 +799,7 @@ export function CommunityMap() {
   const [loadFailed, setLoadFailed] = useState(false)
   const isEmpty = !loadFailed && spots?.length === 0
   const [coords, setCoords] = useState<Coordinates | null>(null)
-  const [locating, setLocating] = useState(false)
-  const locationRequest = useRef(0)
+  const [manual, setManual] = useState<Address | null>(null)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
@@ -678,9 +823,6 @@ export function CommunityMap() {
   }, [loadFailed])
 
   const pickLocation = useCallback((point: Coordinates) => {
-    // A map tap takes precedence over a pending geolocation request.
-    locationRequest.current++
-    setLocating(false)
     setCoords(point)
     setError('')
     setStatus('')
@@ -693,37 +835,17 @@ export function CommunityMap() {
       const input = form.elements.namedItem(key)
       if (input instanceof HTMLInputElement) input.value = value ?? ''
     }
-    pickLocation({ lat: spot.lat, lng: spot.lng })
+    setManual(parseAddress(spot) ?? (spot.address_text ? {
+      street: spot.address_text, city: spot.area || '', state: '', country: 'Nigeria', postal_code: '', bus_stop: '',
+    } : null))
+    setCoords(spot.lat != null && spot.lng != null ? { lat: spot.lat, lng: spot.lng } : null)
+    setError('')
+    setStatus('')
     setPlaceType(spot.type)
     setEditing(spot)
     form.focus({ preventScroll: true })
     form.scrollIntoView({ block: 'start' })
-  }, [pickLocation, busy])
-
-  function requestCurrentLocation() {
-    setStatus('')
-    setError('')
-    if (!navigator.geolocation) {
-      setError('Location is unavailable on this device. Tap the map to set the spot.')
-      return
-    }
-    const request = ++locationRequest.current
-    setLocating(true)
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (request !== locationRequest.current) return
-        pickLocation({ lat: coords.latitude, lng: coords.longitude, recenter: true })
-      },
-      reason => {
-        if (request !== locationRequest.current) return
-        setLocating(false)
-        setError(reason.code === 1
-          ? 'Location access was denied. Tap the map to set the spot.'
-          : 'We couldn’t find your location. Try again or tap the map.')
-      },
-      { enableHighAccuracy: true, timeout: 10000 },
-    )
-  }
+  }, [busy])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -731,15 +853,24 @@ export function CommunityMap() {
     const values = Object.fromEntries(new FormData(form))
     setStatus(''); setError('')
     const name = sanitizeText(String(values.name ?? ''), 70)
-    const area = sanitizeText(String(values.area ?? ''), 50)
+    const address = parseAddress(manual)
+    if (manual && !address) { setError('Enter a street, city, state and country.'); return }
+    const area = sanitizeText(String(values.area ?? '').trim() || address?.city || '', 50)
     if (!name || !area) { setError('Enter a location name and place.'); return }
     if (!values.type) { setError('Choose a place type.'); return }
-    if (!coords) { setError('Tap the map or use your current location to set the spot.'); return }
+    if (!address && !coords) {
+      setError('Tap the map, choose a search result or enter your address manually.')
+      return
+    }
     setBusy(true)
     try {
       const response = await fetch('/api/spots', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, area, type: values.type, lat: coords.lat, lng: coords.lng, start_time: values.time, website: values.website, editOf: editing ? String(editing.id) : undefined }),
+        body: JSON.stringify({
+          name, area, type: values.type, start_time: values.time, website: values.website,
+          ...(address && { address, address_text: formatAddress(address) }),
+          lat: coords?.lat, lng: coords?.lng, editOf: editing ? String(editing.id) : undefined,
+        }),
       })
       const data = await response.json()
       if (!response.ok || !data.ok) {
@@ -764,11 +895,11 @@ export function CommunityMap() {
     </div>
     <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
       <MapCanvas spots={visibleSpots} coords={coords} onPick={pickLocation} onEdit={suggestEdit} />
-      <section className={`${surface} lg:min-h-[220px] lg:max-h-[440px] lg:overflow-y-auto`}>
+      <section className={`${surface} lg:min-h-[220px] lg:max-h-[480px] lg:overflow-y-auto`}>
         {!isEmpty && <h2 className="font-display text-xl font-bold">Places to go</h2>}
         {loadFailed ? <div role="alert" className="mt-2 text-sm">
           Couldn’t load places. <button className="text-gold underline" onClick={() => setLoadFailed(false)}>Try again</button>
-        </div> : !spots ? <p role="status" className="mt-2 text-sm text-muted">Loading places…</p>
+        </div> : !spots ? <ListSkeleton />
           : isEmpty ? <div className="flex h-full flex-col items-center justify-center py-3 text-center">
             <MapPin aria-hidden="true" className="mb-3 size-10 rounded-full bg-gold/10 p-2 text-gold" />
             <h2 className="font-display text-2xl font-bold">No crossover spots yet</h2>
@@ -783,7 +914,7 @@ export function CommunityMap() {
           </>}
       </section>
     </div>
-    <form ref={placeForm} id="submit-place" onReset={() => setPlaceType(spotKeys[0])} tabIndex={-1} onSubmit={submit} className={`${surface} mt-5 scroll-mt-4 ${isEmpty ? 'ring-1 ring-gold/60' : ''}`}>
+    <form ref={placeForm} id="submit-place" onReset={() => { setPlaceType(spotKeys[0]); setManual(null) }} tabIndex={-1} onSubmit={submit} className={`${surface} mt-5 scroll-mt-4 ${isEmpty ? 'ring-1 ring-gold/60' : ''}`}>
       <input hidden name="website" tabIndex={-1} autoComplete="off" />
       <h2 className={`font-display text-2xl font-bold ${isEmpty ? 'text-gold' : ''}`}>Submit a place</h2>
       {editing ? <div className="mt-1 text-sm text-muted">
@@ -791,30 +922,43 @@ export function CommunityMap() {
         <button type="button" className="mr-5 min-h-11 text-gold underline" disabled={busy} onClick={() => setReporting(true)}>Report this spot</button>
         <button type="button" className="min-h-11 underline" disabled={busy} onClick={() => {
           placeForm.current?.reset()
-          locationRequest.current++
-          setLocating(false)
           setCoords(null)
           setEditing(null)
           setError('')
         }}>Cancel edit</button>
-      </div> : <p className="mt-1 text-sm text-muted">Choose a search result, tap the map or use your current location. We review each place before it appears on the map.</p>}
+      </div> : <p className="mt-1 text-sm text-muted">Search, tap the map or enter an address manually. We review each place before it appears on the map.</p>}
       <fieldset disabled={busy} className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
         <label className={field}>Event or location name<input className={control} required name="name" maxLength={70} /></label>
-        <label className={field}>Place or city<input className={control} required name="area" maxLength={50} /></label>
+        <label className={field}>{manual ? 'Area (optional)' : 'Place or city'}<input className={control} required={!manual} name="area" maxLength={50} /></label>
         <SelectField label="Type" name="type" required options={spotKeys} value={placeType}
           display={type => spotTypes[type]} onChange={setPlaceType} />
         <label className={field}>Local start time<input className={control} type="time" required name="time" /></label>
-        <AddressSearch key={coords ? `${coords.lat},${coords.lng}` : 'empty'} spots={spots} onPick={pickLocation} />
+        {manual === null ? <AddressSearch key={coords ? `${coords.lat},${coords.lng}` : 'empty'} onPick={pickLocation}
+          onManual={street => {
+            const area = placeForm.current?.elements.namedItem('area')
+            setManual({ street, city: area instanceof HTMLInputElement ? area.value : '', state: '', country: 'Nigeria', postal_code: '', bus_stop: '' })
+            setCoords(null)
+            setError('')
+          }} /> : <div className="min-w-0 sm:col-span-2">
+          <p role="status" className="mb-3 text-sm text-muted">Enter the full address. No map pin needed.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {addressKeys.map(key => {
+              const optional = key === 'postal_code' || key === 'bus_stop'
+              return <label className={field} key={key}>{addressLabels[key]}{optional && ' (optional)'}
+                <input className={control} required={!optional} maxLength={160} name={key} value={manual[key]}
+                  onChange={event => setManual({ ...manual, [key]: event.target.value })} />
+              </label>
+            })}
+          </div>
+          <button type="button" className="min-h-11 text-sm text-gold underline" onClick={() => { setManual(null); setError('') }}>Back to address search</button>
+        </div>}
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-          <button type="button" className={secondary} disabled={locating} onClick={requestCurrentLocation}>
-            <MapPin size={16} />{locating ? 'Finding your location…' : 'Use my current location'}
-          </button>
           <p aria-live="polite" className="min-w-0 text-sm wrap-anywhere text-muted">
-            {coords && `Selected location: ${coords.label ? coords.label + ' · ' : ''}${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`}
+            {coords && `Selected location: ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}${coords.label ? ' · ' + coords.label : ''}`}
           </p>
         </div>
       </fieldset>
-      <button disabled={busy || locating} className={`${primary} mt-4`}>{busy ? 'Submitting…' : 'Submit for review'}</button>
+      <button disabled={busy} className={`${primary} mt-4`}>{busy ? 'Submitting…' : 'Submit for review'}</button>
       {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
       <p role="status" className="mt-3 text-sm text-gold empty:mt-0">{status}</p>
     </form>
@@ -899,7 +1043,13 @@ export function Dev() {
       </section>
       <section className={surface}>
         <h2 className="font-display text-2xl font-bold">Widget preview</h2>
-        <div ref={container} className="mt-3" />
+        <div className="relative mt-3 min-h-32">
+          {preview === 'loading' && <div role="status" className="absolute inset-0 max-w-[420px]">
+            <span className="sr-only">Loading widget preview</span>
+            <Skeleton className="h-full" />
+          </div>}
+          <div ref={container} />
+        </div>
         {preview === 'error' && <p role="alert" className="text-sm text-muted">Couldn’t load the widget. Please refresh the page.</p>}
         <button type="button" disabled={preview !== 'ready'} className={`${secondary} mt-4`} onClick={() => {
           widget.current?.dispatchEvent(new Event('oya27:celebrate'))

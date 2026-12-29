@@ -1,18 +1,23 @@
 import { useEffect, useState } from 'react'
+import Skeleton from './Skeleton'
 
 function WallPreview() {
-  const [posts, setPosts] = useState<{ id: string | number; text: string }[]>([])
+  const [posts, setPosts] = useState<{ id: string | number; text: string }[] | null>(null)
   useEffect(() => {
     const controller = new AbortController()
     void fetch('/api/wall', { signal: controller.signal })
       .then(response => response.ok ? response.json() : null)
       .then(data => {
-        if (Array.isArray(data?.posts)) setPosts(data.posts.slice(0, 2))
+        if (!controller.signal.aborted) setPosts(Array.isArray(data?.posts) ? data.posts.slice(0, 2) : [])
       })
-      .catch(() => {})
+      .catch(() => { if (!controller.signal.aborted) setPosts([]) })
     return () => controller.abort()
   }, [])
 
+  if (!posts) return <div role="status" className="w-full space-y-4 p-4">
+    <span className="sr-only">Loading Wall preview</span>
+    <Skeleton className="h-16" /><Skeleton className="h-16" />
+  </div>
   return <div className="w-full divide-y divide-white/10 px-4">
     {posts.length === 0 && <p className="text-center font-display text-xl font-bold text-[#f5accb]">What are you leaving in 2026?</p>}
     {posts.map(post => <div key={post.id} className="py-3">

@@ -6,7 +6,7 @@ type Result = { lat: number; lng: number; displayName: string }
 const reserve = createLimiter('geocode', 5, 10_000)
 const cache = new Map<string, { expires: number; results: Result[] }>()
 let nextSearch = 0
-const unavailable = 'Search is busy — tap the map or use your current location.'
+const unavailable = 'Search is busy — tap the map or enter the address manually.'
 const pending = new Map<string, Promise<Response>>()
 
 export const GET = observe('geocode', searchPlaces)
