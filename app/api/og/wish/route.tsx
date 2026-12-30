@@ -1,5 +1,6 @@
 import { clean, Lines, loadBackground, png, serveCard, Watermark } from '../../../../lib/og'
 import { palettes, wishTemplate, type WishTemplate } from '../../../../lib/wish-templates'
+import { wishError, wishLimit } from '../../../../lib/message-safety'
 
 export const runtime = 'nodejs'
 
@@ -37,8 +38,10 @@ async function renderCard(request: Request) {
   const from = clean(params.get('from'), 48)
   // Older share links include the prefix in the receiver field.
   const to = clean(params.get('to')?.replace(/^to\s+/i, '') ?? null, 48)
-  const text = clean(params.get('text'), 240)
+  const text = clean(params.get('text'), wishLimit)
   if (!from || !to || !text) return Response.json({ error: 'Provide from, to and text.' }, { status: 400 })
+  const error = wishError(text)
+  if (error) return Response.json({ error }, { status: 400 })
 
   const template = wishTemplate(params.get('template'))
   const background = await loadBackground(backgrounds[template])

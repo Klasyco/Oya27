@@ -38,7 +38,7 @@
       font-variant-numeric:tabular-nums; letter-spacing:-.04em; margin-bottom:5px; color:#F5C542 }
     strong { display:block; padding:24px 0; color:#F5C542; font-size:clamp(20px,7cqw,29px) }
     [hidden] { display:none }
-    a { color:#F5C542; display:inline-block; padding:5px 8px; text-decoration:none }
+    a { color:#F5C542; display:inline-flex; align-items:center; min-height:44px; padding:0 8px; text-decoration:none }
     a:hover { text-decoration:underline }
     @container (max-width:240px) { .time { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px } }
   `

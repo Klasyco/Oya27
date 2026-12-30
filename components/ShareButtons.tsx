@@ -3,7 +3,7 @@ import { versionImage } from '../lib/deployment'
 import { Download, Link2, MessageCircle, Share2 } from 'lucide-react'
 import { cardHeight, cardLabel, cardLink, cardQuery, palettes, type Card } from '../lib/cards'
 
-const button = 'inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg border border-share-edge bg-share px-3 py-2 text-sm font-semibold text-strong hover:bg-button-hover disabled:opacity-70'
+const button = 'inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-lg border border-share-edge bg-share px-1 sm:gap-2 sm:px-3 py-2 text-sm font-semibold text-strong hover:bg-button-hover disabled:opacity-70'
 
 async function canvasImage(card: Card) {
   await document.fonts.ready
@@ -52,14 +52,25 @@ async function canvasImage(card: Card) {
 
 export function CardPreview({ card }: { card: Card }) {
   const palette = palettes[card.theme]
-  return <div className={`relative mx-auto grid w-full max-w-[340px] grid-cols-1 place-items-center rounded-2xl border p-3 shadow-xl ${card.kind === 'wish' ? 'min-h-[370px]' : 'min-h-[460px]'}`} style={{ background: palette.paper, borderColor: `${palette.accent}66`, color: palette.accent }}>
-    <div className="flex h-full w-full min-w-0 flex-col items-center justify-center rounded-xl border px-4 py-5 text-center" style={{ borderColor: `${palette.accent}50` }}>
+  return <div className={`relative mx-auto grid w-full max-w-[340px] grid-cols-1 place-items-center rounded-2xl border p-2 shadow-xl sm:p-3 ${card.kind === 'wish' ? 'min-h-[280px] lg:min-h-[370px]' : 'min-h-[340px] lg:min-h-[460px]'}`} style={{ background: palette.paper, borderColor: `${palette.accent}66`, color: palette.accent }}>
+    <div className="flex h-full w-full min-w-0 flex-col items-center justify-center rounded-xl border px-3 py-3 sm:px-4 sm:py-5 text-center" style={{ borderColor: `${palette.accent}50` }}>
       <p className="mt-2 text-[12px] font-bold tracking-[0.17em]">OYA27 · {cardLabel(card.kind)}</p>
-      <h2 className="mt-5 max-w-full font-display text-3xl leading-tight font-bold wrap-anywhere">{card.title}</h2>
+      <h2 className="mt-3 max-w-full font-display text-2xl sm:text-3xl leading-tight font-bold wrap-anywhere">{card.title}</h2>
       <p className="mt-3 text-sm leading-relaxed whitespace-pre-line text-[#fff5ff] [overflow-wrap:anywhere]">{card.text}</p>
       {card.from && <p className="mt-4 text-sm font-bold [overflow-wrap:anywhere]">From {card.from}</p>}
     </div>
   </div>
+}
+
+const shareMessages = {
+  wish: {
+    title: 'Oya27 New Year Wish',
+    text: 'Happy New Year! Make your own wish card at https://oya27.vercel.app/wish',
+  },
+  wrapped: {
+    title: 'Oya27 2026 Wrapped',
+    text: 'Here’s my year! Make your own 2026 Wrapped at https://oya27.vercel.app/wrapped',
+  },
 }
 
 function canShareFile(file: File) {
@@ -140,11 +151,11 @@ export default function ShareButtons({ card }: { card: Card }) {
       // Avoid yielding the tap when the file is ready. Otherwise await the same in-flight fetch.
       const image = file ?? await request
       if (request !== pending.current) return
+      const { title, text } = shareMessages[card.kind]
       let openWhatsApp = intent === 'whatsapp'
       if (intent !== 'download' && canShareFile(image)) {
-        const text = card.kind === 'wish' ? `Happy New Year! From ${card.from}` : `My 2026 Wrapped: ${card.title}`
         try {
-          await navigator.share({ files: [image], text, title: card.title })
+          await navigator.share({ files: [image], text, title })
           setStatus('Your card was shared.')
           return
         } catch (error) {
@@ -158,7 +169,7 @@ export default function ShareButtons({ card }: { card: Card }) {
       setStatus('PNG download started.')
       if (openWhatsApp) {
         const instruction = 'Your card was downloaded. Attach the PNG from Downloads in WhatsApp.'
-        const url = 'https://wa.me/?text=' + encodeURIComponent(instruction + '\n' + makeLink())
+        const url = 'https://wa.me/?text=' + encodeURIComponent(text)
         setStatus(instruction)
         setWhatsapp(url)
         window.open(url, '_blank', 'noopener,noreferrer')
@@ -168,8 +179,8 @@ export default function ShareButtons({ card }: { card: Card }) {
     } finally { setAction(null) }
   }
 
-  return <div className="mt-4">
-    <div className="mx-auto grid max-w-[340px] grid-cols-1 gap-2 sm:flex sm:max-w-none sm:flex-wrap sm:justify-center">
+  return <div className="mt-3">
+    <div className="mx-auto grid max-w-[340px] grid-cols-2 gap-2 sm:flex sm:max-w-none sm:flex-wrap sm:justify-center">
       <button type="button" className={button} disabled={busy || failed} onClick={() => void save('download')}><Download size={16} /> {action === 'download' ? 'Loading…' : 'Download'}</button>
       <button type="button" className={button} disabled={busy || failed || unsupported}
         title={unsupported ? 'Download instead' : undefined} aria-busy={action === 'share'}
@@ -194,7 +205,7 @@ export default function ShareButtons({ card }: { card: Card }) {
         <button type="button" className="min-h-11 px-2 underline" onClick={() => setRetry(n => n + 1)}>Retry</button>
       </>}
       {status || (!file && !failed ? 'Preparing PNG…' : '')}
-      {whatsapp && <> <a className="underline" href={whatsapp} target="_blank" rel="noopener noreferrer">Open WhatsApp</a></>}
+      {whatsapp && <> <a className="inline-flex min-h-11 items-center underline" href={whatsapp} target="_blank" rel="noopener noreferrer">Open WhatsApp</a></>}
     </div>
   </div>
 }

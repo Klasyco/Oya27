@@ -3,7 +3,7 @@ export default function Skeleton({ className = '' }: { className?: string }) {
 }
 
 export function CardSkeleton({ wrapped }: { wrapped: boolean }) {
-  return <div aria-hidden="true" className={`mx-auto flex w-full max-w-[340px] flex-col items-center justify-center gap-5 rounded-2xl border border-line p-6 ${wrapped ? 'min-h-[460px]' : 'min-h-[370px]'}`}>
+  return <div aria-hidden="true" className={`mx-auto flex w-full max-w-[340px] flex-col items-center justify-center gap-5 rounded-2xl border border-line p-6 ${wrapped ? 'min-h-[340px] lg:min-h-[460px]' : 'min-h-[280px] lg:min-h-[370px]'}`}>
     <Skeleton className="h-3 w-1/3" />
     <Skeleton className="h-8 w-3/4" />
     {Array.from({ length: wrapped ? 5 : 3 }, (_, i) =>

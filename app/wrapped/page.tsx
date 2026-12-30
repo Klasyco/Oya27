@@ -32,7 +32,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return socialMetadata(
     page,
     '2026 Wrapped · Oya27',
-    'Answer five questions about your 2026 and share your year in one story.',
+    'Answer seven quick questions about your 2026. The last two are optional. Share your year in one story.',
     { url: image, width: 1080, height: 1920, alt: card?.title ?? 'My 2026 Wrapped' },
   )
 }

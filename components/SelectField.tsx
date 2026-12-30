@@ -102,7 +102,7 @@ export default function SelectField<T extends string>({
       aria-labelledby={labelId ?? id + '-label'} aria-required={required} aria-expanded={open}
       aria-controls={open ? listId : undefined} aria-activedescendant={open ? listId + active : undefined}
       onKeyDown={navigate} onClick={() => setActive(open ? null : current)}
-      className="mt-1.5 flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-input-edge bg-input px-3 py-2 text-left text-base text-strong aria-expanded:border-gold lg:text-sm">
+      className="mt-1 flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-input-edge bg-input px-3 py-2 text-left text-base text-strong aria-expanded:border-gold lg:text-sm">
       <span className="min-w-0">{selected ? display(selected) : placeholder}</span>
       <ChevronDown aria-hidden size={18} className={`shrink-0 text-gold motion-safe:transition-transform ${open ? 'rotate-180' : ''}`} />
     </button>

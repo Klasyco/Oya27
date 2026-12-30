@@ -3,17 +3,14 @@ import { createLimiter, honeypotFilled } from '../../../lib/abuse'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { moderateWallText } from '../../../lib/gemini'
 import { categories } from '../../../lib/community'
+import { phone, abuse, explicit, threat } from '../../../lib/message-safety'
 
 const fields = 'id,text,category,created_at'
 const allowedCategories = new Set(categories.map(category => category.toLowerCase()))
 const rejected = "That post can't be shared. Try expressing it differently."
 const unavailable = 'The Wall is temporarily unavailable. Please try again later.'
-const phone = /\+?\p{Nd}(?:[\s()./\p{Pd}]*\p{Nd}){9}/u
 const email = /[\p{L}\p{N}._%+-]+\s*@\s*[\p{L}\p{N}-]+(?:\s*\.\s*[\p{L}\p{N}-]+)+/iu
 const link = /\b(?:(?:https?|ftp):\s*\/\/|www\s*\.|(?:[\w-]+\.)+(?:com|ng|org|net|edu|gov|co|io|me|ly|app|dev|info|biz|xyz|online|site|link|click|shop|ru|uk|za|us|gg|gl|cc|tv|ai)\b|[\w.-]+\.[a-z]{2,}\/)/i
-const abuse = /\b(?:nigg(?:er|a)s?|fagg?ots?|kikes?|chinks?|spics?|trann(?:y|ies)|retards?|cunts?|bitch(?:es)?|motherfuckers?|fuck(?:ing|ed|ers?)?|assholes?|whores?|sluts?)\b/i
-const explicit = /\b(?:porn(?:o|ography)?|xxx videos?|blowjobs?|handjobs?|anal sex|oral sex|sex tapes?|sexting|(?:send|sell|buy|share|leak)(?: me| your| my)? nudes?)\b/i
-const threat = /\b(?:kill yourself|go die|kys|(?:kill|shoot|stab|rape|murder|bomb) (?:you|your family)|i(?:'ll| will| am going to| am gonna| want to) (?:kill|shoot|stab|rape|murder|bomb) \w+|(?:i'll|i will|i'm going to|i'm gonna) hurt you|you(?:'ll| will) die)\b/i
 const scam = /\b(?:double (?:your|ur) (?:money|cash|investment)|guaranteed (?:daily |weekly )?(?:returns?|profit|roi)|risk free investment|send (?:me |us )?(?:your )?(?:otp|pin|bank details)|(?:dm|message|contact) (?:me|us) for (?:cash|money|investment|profits?|loans?|giveaways?)|click (?:here|the link) to claim|claim your (?:cash|prize|reward)|get rich quick|money doubling)\b/i
 
 function localRejection(text: string): string | null {

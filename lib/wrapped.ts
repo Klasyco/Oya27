@@ -1,3 +1,5 @@
+export const creditOptions = ['Family', 'God', 'Friends', 'Myself', 'Work', 'A stranger', 'A pet', 'All of the above']
+
 // Each row has a default title, a gentler one and a more ambitious one.
 const titles = {
   Sapa: ['Certified Sapa Survivor', 'Soft Life on a Budget', 'From Sapa to Surplus'],

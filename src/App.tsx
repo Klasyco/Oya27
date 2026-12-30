@@ -9,12 +9,12 @@ import { CommunityMap, Dev, Wall, Wish, Wrapped } from './experiences'
 
 const features = [
   { route: '/wish', nav: 'Wish', description: 'Put their name on a New Year card. Send it before midnight.', cta: 'Make a wish', color: '#f5ca70' },
-  { route: '/wrapped', nav: 'Wrapped', description: 'Answer five questions. Get your 2026 in one story.', cta: 'Tell my story', color: '#c9a6ff' },
+  { route: '/wrapped', nav: 'Wrapped', description: 'Answer seven quick questions. Get your 2026 in one story.', cta: 'Tell my story', color: '#c9a6ff' },
   { route: '/map', nav: 'Map', description: 'Check the map before you head out tonight.', cta: 'Open the map', color: '#96dbce' },
   { route: '/wall', nav: 'The Wall', description: 'What are you leaving in 2026? Write it down without your name.', cta: 'Visit The Wall', color: '#f5accb' },
 ] as const
 const nav = [{ route: '/', nav: 'Home' }, ...features, { route: '/dev', nav: 'Developers' }]
-const width = 'mx-auto w-full max-w-[1328px] px-4 sm:px-8 lg:px-12'
+const width = 'mx-auto w-full max-w-[1328px] px-3 sm:px-6 lg:px-12'
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return <a href="/" className={`inline-flex min-h-11 shrink-0 items-center font-display font-bold tracking-[-0.07em] ${compact ? 'gap-1.5 text-[19px] lg:gap-2.5 lg:text-[23px]' : 'gap-2.5 text-[23px]'}`} aria-label="Oya27 home">
@@ -91,7 +91,7 @@ export default function App({ route: path }: { route: string }) {
   return <div className="flex min-h-screen flex-col">
     <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-gold focus:p-3 focus:text-ink">Skip to content</a>
     <Header path={path} />
-    {view ? <main id="main" className={`${width} flex-1 pt-4 pb-8 sm:pt-6 lg:pt-12 lg:pb-12`}>{view}</main> : <Home />}
+    {view ? <main id="main" className={`${width} flex-1 pt-3 pb-6 sm:pt-4 lg:pt-12 lg:pb-12`}>{view}</main> : <Home />}
     <footer className="mt-auto border-t border-line bg-ink"><div className={`${width} flex flex-col items-center justify-between gap-2 py-4 sm:flex-row`}><Brand /><p className="text-sm leading-[1.55] text-muted">See you in 2027.</p><a href="/dev" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-gold">Developer tools <ArrowUpRight size={15} /></a></div></footer>
   </div>
 }

@@ -72,6 +72,6 @@ export default function DeploymentNotice() {
       acknowledge()
       window.location.reload()
     }}>Refresh</button>
-    <button type="button" className="min-h-11 text-muted" onClick={() => setTarget('')}>Later</button>
+    <button type="button" className="min-h-11 min-w-11 text-muted" onClick={() => setTarget('')}>Later</button>
   </div>
 }

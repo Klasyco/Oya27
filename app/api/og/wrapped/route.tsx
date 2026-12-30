@@ -1,5 +1,5 @@
 import { clean, Lines, loadBackground, png, serveCard, Watermark } from '../../../../lib/og'
-import { parseCard } from '../../../../lib/cards'
+import { parseCard, wrappedAnswers } from '../../../../lib/cards'
 
 export const runtime = 'nodejs'
 
@@ -9,6 +9,8 @@ const fields = [
   ['survived', 'I SURVIVED'],
   ['song', 'SONG ON REPEAT'],
   ['energy', '2027 ENERGY'],
+  ['taking', 'TAKING INTO 2027'],
+  ['credit', 'CREDIT GOES TO'],
 ] as const
 
 function backgroundsFor(survived: string, energy: string) {
@@ -34,13 +36,12 @@ async function renderCard(request: Request) {
   const params = new URL(request.url).searchParams
   const shared = params.has('id') ? parseCard('wrapped', params) : null
   const title = clean(shared?.title ?? params.get('title'), 84)
-  // Existing shared stories store five labeled lines in a single text field.
-  const legacy = (shared?.text ?? params.get('text'))?.trim().split(/\r?\n/)
+  const values = wrappedAnswers(shared?.text ?? params.get('text') ?? '')
   const answers = fields.map(([key, label], index) => ({
     key,
     label,
-    value: clean(params.get(key) ?? legacy?.[index]?.replace(/^[^:]+:\s*/, '') ?? null, 100),
-  }))
+    value: clean(params.get(key) ?? values[index] ?? null, 100),
+  })).filter((row, index) => index < 5 || row.value)
   if (!title || !answers.some(row => row.value)) {
     return Response.json({ error: 'Provide a title and at least one answer.' }, { status: 400 })
   }
@@ -55,6 +56,7 @@ async function renderCard(request: Request) {
     })
   }
   const gold = '#f5cb73'
+  const rowHeight = Math.floor(1190 / answers.length)
   return png(
     <div style={{ display: 'flex', flexDirection: 'column', width: 1080, height: 1920, backgroundColor: '#070510', backgroundImage: 'radial-gradient(ellipse at 50% 0%, #28133b, #070510 72%)', overflow: 'hidden' }}>
       {background && <img alt="" src={background} width={1080} height={1920} style={{ position: 'absolute', top: 0, left: 0, objectFit: 'cover' }} />}
@@ -68,12 +70,15 @@ async function renderCard(request: Request) {
           <Lines text={title} size={title.length <= 28 ? 102 : title.length <= 52 ? 78 : 62} lines={title.length <= 52 ? 3 : 5} color={gold} />
         </div>
         {answers.map(({ label, value }, index) => (
-          <div key={label} style={{ display: 'flex', flexDirection: 'column', width: '100%', height: 238, overflow: 'hidden', borderTop: '2px solid #393342', paddingTop: 30 }}>
+          <div key={label} style={{ display: 'flex', flexDirection: 'column', width: '100%', height: rowHeight, overflow: 'hidden', borderTop: '2px solid #393342', paddingTop: answers.length === 5 ? 30 : 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 22, fontFamily: 'Inter', fontWeight: 600, fontSize: 24, letterSpacing: 4, color: '#c0b6cb' }}>
               <span style={{ color: gold }}>{'0' + (index + 1)}</span>{label}
             </div>
             <div style={{ display: 'flex', width: '100%', marginTop: 14 }}>
-              <Lines text={value || '—'} size={value.length <= 28 ? 58 : value.length <= 55 ? 48 : 38} lines={value.length <= 55 ? 2 : 3} color="#fcf9ff" />
+              <Lines text={value || '—'} size={answers.length === 5
+                ? (value.length <= 28 ? 58 : value.length <= 55 ? 48 : 38)
+                : (value.length <= 28 ? 42 : value.length <= 55 ? 36 : 28)}
+                lines={value.length <= 55 ? 2 : 3} color="#fcf9ff" />
             </div>
           </div>
         ))}

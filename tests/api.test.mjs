@@ -94,6 +94,28 @@ test('live version agrees with all revalidated page shells', async () => {
   }
 })
 
+test('custom wishes reject blank, phone and threat text before rendering', async () => {
+  for (const text of ['   ', 'Call +234 800 000 0000', 'I will hurt you']) {
+    const url = new URL('/api/og/wish', origin)
+    url.search = new URLSearchParams({ from: 'Tobi', to: 'Ada', text })
+    const response = await fetch(url)
+    assert.equal(response.status, 400)
+    assert.ok((await response.json()).error)
+  }
+})
+
+test('a 240-character custom wish renders a full portrait PNG', async () => {
+  const url = new URL('/api/og/wish', origin)
+  const text = 'Joy & peace + good health! '.repeat(9).slice(0, 240)
+  url.search = new URLSearchParams({ from: 'Tobi', to: 'Ada', text, template: 'purple' })
+  const response = await fetch(url)
+  assert.equal(response.status, 200)
+  const png = Buffer.from(await response.arrayBuffer())
+  assert.equal(png.readUInt32BE(16), 1080)
+  assert.equal(png.readUInt32BE(20), 1350)
+  assert.equal(png.subarray(-8, -4).toString(), 'IEND')
+})
+
 test('a Wrapped ID renders the same PNG as the original title and answers', async () => {
   const params = new URLSearchParams({
     title: 'Out of Office, In My Era', word: 'Growth', win: 'My first flat',

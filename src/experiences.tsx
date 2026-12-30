@@ -10,31 +10,34 @@ import CelebrationVideo from '../components/CelebrationVideo'
 import ShareButtons, { CardPreview } from '../components/ShareButtons'
 import { addressKeys, addressLabels, formatAddress, parseAddress, type Address } from '../lib/spot-address'
 import { wrappedText, palettes, parseCard, type Card } from '../lib/cards'
-import { energyOptions, survivedOptions, wrappedTitle } from '../lib/wrapped'
+import { creditOptions, energyOptions, survivedOptions, wrappedTitle } from '../lib/wrapped'
 import { sanitizeText } from '../lib/sanitize'
+import { wishError, wishLimit } from '../lib/message-safety'
 import { categories, reportReasons, spotKeys, spotTypes, type Category, type SpotType } from '../lib/community'
 import { localWish, relationships, wishesByTone, wishOptions } from '../lib/wishes-cache'
 
-const surface = 'min-w-0 rounded-2xl border border-surface bg-panel px-3 py-4 sm:p-6'
-const control = 'mt-1.5 block min-h-11 w-full min-w-0 rounded-lg border border-input-edge bg-input px-3 py-2 text-base lg:text-sm text-strong placeholder:text-placeholder'
-const action = 'inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-2 rounded-lg px-4 py-2 text-center text-sm wrap-anywhere sm:w-auto'
+const surface = 'min-w-0 rounded-2xl border border-surface bg-panel p-3 sm:p-4 lg:p-6'
+const control = 'mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-input-edge bg-input px-3 py-2 text-base lg:text-sm text-strong placeholder:text-placeholder'
+const action = 'inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-center text-sm wrap-anywhere sm:w-auto'
 const primary = `${action} gold-fill font-bold text-[#261806] hover:brightness-110 disabled:opacity-65`
 const secondary = `${action} border border-button-edge bg-button font-semibold text-strong hover:bg-button-hover`
-const pair = 'grid grid-cols-1 items-start gap-3 sm:gap-5 lg:grid-cols-2'
+const pair = 'grid grid-cols-1 items-start gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5'
 const field = 'block min-w-0 text-sm font-semibold text-field wrap-anywhere'
 
 function Heading({ eyebrow, title, description, icon }: { eyebrow: string; title: string; description: string; icon?: ReactNode }) {
-  return <div className="relative isolate mb-4 overflow-hidden rounded-2xl border border-heading bg-ink px-4 py-3 sm:p-5 lg:mb-6 lg:rounded-[22px] lg:p-8">
-    <a href="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted hover:text-gold"><ArrowLeft size={16} /> Back to countdown</a>
-    <div className="mt-2 flex items-center gap-2 text-[12px] font-bold tracking-[0.19em] text-gold">{icon} {eyebrow}</div>
-    <h1 className="mt-2 font-display text-[clamp(2rem,7vw,4.4rem)] leading-none font-bold tracking-[-0.065em]">{title}</h1>
-    <p className="mt-2 max-w-2xl text-sm leading-[1.55] text-description sm:text-base">{description}</p>
+  return <div className="relative isolate mb-3 rounded-2xl border border-heading bg-ink px-3 pt-1 pb-3 sm:p-4 lg:mb-6 lg:rounded-[22px] lg:p-8">
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 lg:block">
+      <a href="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted hover:text-gold"><ArrowLeft size={16} /> Back to countdown</a>
+      <div className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-gold lg:mt-2 lg:tracking-[0.19em]">{icon} {eyebrow}</div>
+    </div>
+    <h1 className="mt-1 font-display text-[clamp(2rem,6vw,4.4rem)] wrap-anywhere leading-none font-bold tracking-[-0.065em]">{title}</h1>
+    <p className="mt-1.5 max-w-2xl text-sm leading-normal text-description sm:text-base">{description}</p>
   </div>
 }
 
 function Result({ card, fallback, busy }: { card: Card | null; fallback: Card; busy: boolean }) {
   return <section className={surface}>
-    <p role="status" className="mb-4 text-center text-sm font-semibold text-muted">{busy ? 'Creating your card…' : card ? 'Your card is ready' : 'Card preview'}</p>
+    <p role="status" className="mb-2 text-center text-sm font-semibold text-muted">{busy ? 'Creating your card…' : card ? 'Your card is ready' : 'Card preview'}</p>
     {busy ? <CardSkeleton wrapped={fallback.kind === 'wrapped'} /> : <CardPreview card={card ?? fallback} />}
     {!busy && card && <ShareButtons key={JSON.stringify(card)} card={card} />}
   </section>
@@ -65,53 +68,142 @@ async function requestGeneration(route: 'wish-text' | 'wrapped-title', input: Re
   }
 }
 
+function readSaved(key: string) {
+  try { return localStorage.getItem(key) } catch { return null }
+}
+
+function saveLocal(key: string, value: string | null) {
+  try {
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
+  } catch { /* Browsers can disable storage. Keep the form usable. */ }
+}
+
 export function Wish() {
   const [card, setCard] = useSharedCard('wish')
+  const [sender, setSender] = useState('')
+  const [recipient, setRecipient] = useState('')
+  const [custom, setCustom] = useState(false)
+  const [written, setWritten] = useState('')
+  const customText = sanitizeText(written, 512)
+  const customError = custom ? wishError(customText) : ''
+  const [tone, setTone] = useState('Sweet')
+  const [relationship, setRelationship] = useState('Friend')
   const [theme, setTheme] = useState<Card['theme']>('gold')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const lastWish = useRef<{ relationship: string; tone: string; text: string } | null>(null)
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  const [draft, setDraft] = useState<{ text: string; source: 'cache' | 'gemini' | 'fallback' } | null>(null)
+  const from = sanitizeText(sender, 36)
+  const to = sanitizeText(recipient, 36)
+
+  useEffect(() => {
+    setSender(sanitizeText(readSaved('oya27_wish_from') ?? '', 36))
+    const savedTone = readSaved('oya27_wish_tone')
+    const savedTheme = readSaved('oya27_wish_template')
+    if (savedTone && Object.hasOwn(wishesByTone, savedTone)) setTone(savedTone)
+    if (savedTheme && Object.hasOwn(palettes, savedTheme)) setTheme(savedTheme as Card['theme'])
+  }, [])
+
+  useEffect(() => {
+    const options = wishOptions(tone, relationship)
+    if (custom || !from || !to || !options || busy || draft || card) return
+    const timer = window.setTimeout(() => {
+      setDraft({ text: localWish(options.tone, options.relationship, ''), source: 'cache' })
+    }, 600)
+    return () => window.clearTimeout(timer)
+  }, [custom, from, to, tone, relationship, busy, draft, card])
+
+  function edit(resetText = false) {
+    setCard(null)
+    setError('')
+    if (resetText) setDraft(null)
+  }
+
+  async function prepare(regenerate: boolean) {
     if (busy) return
-    const form = new FormData(event.currentTarget)
-    const from = sanitizeText(String(form.get('from') ?? ''), 36)
-    const to = sanitizeText(String(form.get('to') ?? ''), 36)
     if (!from || !to) { setError('Enter both names to make your wish.'); return }
-    const options = wishOptions(String(form.get('tone')), String(form.get('relationship')))
+    if (custom) {
+      if (customError) { setError(customError); return }
+      setError('')
+      setCard({ kind: 'wish', from, title: `To ${to}`, text: customText, theme })
+      celebrate()
+      return
+    }
+    const options = wishOptions(tone, relationship)
     if (!options) { setError('Choose a tone and relationship.'); return }
     setError('')
-    setBusy(true)
-    const { tone, relationship } = options
-    const last = lastWish.current
-    const previous = last?.tone === tone && last.relationship === relationship ? last.text : ''
-    const generated = await requestGeneration('wish-text', { tone, relationship, previous })
-    const text = generated?.value ?? localWish(tone, relationship, previous)
-    track('wish_generated', generated?.source ?? 'fallback')
-    lastWish.current = { tone, relationship, text }
-    setCard({ kind: 'wish', from, title: `To ${to}`, text, theme })
-    setBusy(false)
+    let message = draft
+    if (!message || regenerate) {
+      setBusy(true)
+      const previous = message?.text ?? ''
+      const generated = await requestGeneration('wish-text', { ...options, previous })
+      message = {
+        text: generated?.value ?? localWish(options.tone, options.relationship, previous),
+        source: generated?.source ?? 'fallback',
+      }
+      setDraft(message)
+      setBusy(false)
+    }
+    if (regenerate) { setCard(null); return }
+    track('wish_generated', message.source)
+    setCard({ kind: 'wish', from, title: `To ${to}`, text: message.text, theme })
     celebrate()
   }
   return <>
     <Heading eyebrow="NEW YEAR CARDS" title="Wish" description="Who made your year? Put their name on a card and send it to them." icon={<Gift size={17} />} />
     <div className={pair}>
-      <form className={surface} onSubmit={submit}>
-        <h2 className="mb-4 font-display text-2xl font-bold">Make it personal.</h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className={field}>Your name<input required name="from" maxLength={36} className={control} placeholder="e.g. Tobi" /></label>
-          <label className={field}>Recipient’s name<input required name="to" maxLength={36} className={control} placeholder="e.g. Amina" /></label>
-          <SelectField label="Relationship" name="relationship" options={Object.keys(relationships)} />
-          <SelectField label="Tone" name="tone" options={Object.keys(wishesByTone)} />
+      <form className={surface} onSubmit={event => { event.preventDefault(); void prepare(false) }}>
+        <h2 className="mb-2 font-display text-xl sm:text-2xl font-bold">Make it personal.</h2>
+        <div role="group" aria-label="Wish writing mode" className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-button-edge bg-input p-0.5">
+          {[false, true].map(own => (
+            <button key={String(own)} type="button" disabled={busy} aria-pressed={custom === own}
+              className="min-h-11 rounded-lg px-1 text-sm font-semibold text-strong aria-pressed:bg-gold aria-pressed:text-ink"
+              onClick={() => {
+                if (custom !== own) { edit(); setCustom(own) }
+              }}>{own ? 'Write my own' : 'Generate wish'}</button>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
+          <label className={field}>Your name<input required name="from" maxLength={36} className={control} placeholder="e.g. Tobi"
+            disabled={busy} value={sender} onChange={event => {
+              edit(); setSender(event.target.value); saveLocal('oya27_wish_from', event.target.value)
+            }} /></label>
+          <label className={field}>Recipient’s name<input required name="to" maxLength={36} className={control} placeholder="e.g. Amina"
+            disabled={busy} value={recipient} onChange={event => { edit(); setRecipient(event.target.value) }} /></label>
+          {custom ? <div className="min-w-0 sm:col-span-2">
+            <label className={field}>Your wish
+              <textarea required name="wish" rows={4} className={control} value={written}
+                aria-describedby="wish-count wish-feedback" aria-invalid={Boolean(written && customError)}
+                placeholder="Write your New Year wish..." onChange={event => {
+                  edit()
+                  setWritten(Array.from(event.target.value).slice(0, wishLimit).join(''))
+                }} />
+            </label>
+            <p id="wish-count" className="mt-1 text-right text-sm text-muted">{Array.from(written).length}/{wishLimit}</p>
+            <p id="wish-feedback" role="status" className="text-sm text-error">{written && customError}</p>
+          </div> : <>
+            <SelectField label="Relationship" name="relationship" options={Object.keys(relationships)}
+              disabled={busy} value={relationship} onChange={value => { edit(true); setRelationship(value) }} />
+            <SelectField label="Tone" name="tone" options={Object.keys(wishesByTone)}
+              disabled={busy} value={tone} onChange={value => { edit(true); setTone(value); saveLocal('oya27_wish_tone', value) }} />
+          </>}
         </div>
         <div className="mt-3">
           <SelectField label="Card template" name="template" options={Object.keys(palettes) as Card['theme'][]}
-            value={theme} onChange={setTheme} display={key => palettes[key].label} />
+            disabled={busy} value={theme} onChange={value => { edit(); setTheme(value); saveLocal('oya27_wish_template', value) }}
+            display={key => palettes[key].label} />
         </div>
         {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
-        <button className={`${primary} mt-6`} disabled={busy}>{busy ? 'Creating…' : 'Make my wish'}</button>
+        <div className="mt-3 flex flex-wrap gap-2 sm:mt-4">
+          <button className={`${primary} max-sm:w-auto max-sm:flex-1`} disabled={busy || Boolean(customError)}>{busy ? 'Creating…' : 'Make my wish'}</button>
+          {!custom && <button type="button" className={`${secondary} max-sm:w-auto`} disabled={busy || !from || !to}
+            onClick={() => void prepare(true)}>Regenerate</button>}
+        </div>
       </form>
-      <Result busy={busy} card={card} fallback={{ kind: 'wish', title: 'To Amina', from: 'Tobi', theme, text: wishesByTone.Sweet[0] }} />
+      {custom && customError ? <section className={surface}>
+        <p className="text-center text-sm text-muted">Your card preview will appear here once you write a valid wish.</p>
+      </section> : <Result busy={busy} card={card} fallback={{ kind: 'wish', title: 'To ' + (to || 'Amina'), from: from || 'Tobi', theme,
+        text: custom ? customText : from && to && draft ? draft.text : wishesByTone.Sweet[0] }} />}
     </div>
   </>
 }
@@ -122,54 +214,128 @@ const questions = [
   { prompt: 'What did you make it through?', options: survivedOptions },
   { prompt: 'What song was on repeat?', placeholder: 'e.g. a song you loved' },
   { prompt: 'What’s your 2027 energy?', options: energyOptions },
+  { prompt: 'What are you taking into 2027 that you didn’t have in 2026?', placeholder: 'e.g. The confidence to say no', optional: true },
+  { prompt: 'Who or what deserves the credit for your 2026?', pills: creditOptions, optional: true },
 ]
+
+const wrappedDraftKey = 'oya27_wrapped_draft'
+type WrappedDraft = { step: number; answers: string[] }
+
+function readWrappedDraft(): WrappedDraft | null {
+  const stored = readSaved(wrappedDraftKey)
+  if (!stored) return null
+  try {
+    const { step, answers } = JSON.parse(stored)
+    if (!Number.isInteger(step) || step < 0 || step >= questions.length ||
+      !Array.isArray(answers) || answers.length !== questions.length) return null
+    const valid = questions.every((question, index) => {
+      const value = answers[index]
+      if (typeof value !== 'string' || value.length > (index === 0 ? 25 : 75)) return false
+      if (!value.trim()) return index >= step || question.optional
+      const choices = question.options ?? question.pills
+      return choices ? choices.includes(value) : true
+    })
+    return valid && answers.some(value => value.trim()) ? { step, answers } : null
+  } catch { return null }
+}
+
+function saveWrappedDraft(step: number, answers: string[]) {
+  saveLocal(wrappedDraftKey, answers.some(value => value.trim()) ? JSON.stringify({ step, answers }) : null)
+}
 
 export function Wrapped() {
   const [card, setCard] = useSharedCard('wrapped')
   const [step, setStep] = useState(0)
-  const [answers, setAnswers] = useState(['', '', '', '', ''])
+  const [answers, setAnswers] = useState(() => questions.map(() => ''))
+  const [saved, setSaved] = useState<WrappedDraft | null>(null)
+  useEffect(() => { setSaved(readWrappedDraft()) }, [])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const focus = useRef<HTMLHeadingElement>(null)
   const question = questions[step]
   function update(value: string) {
     setError('')
-    setAnswers(a => a.map((old, index) => index === step ? value : old))
+    const next = answers.map((old, index) => index === step ? value : old)
+    setAnswers(next)
+    saveWrappedDraft(step, next)
   }
   function move(index: number) { setError(''); setStep(index); requestAnimationFrame(() => focus.current?.focus()) }
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  function startOver() {
+    window.history.replaceState(window.history.state, '', window.location.pathname)
+    setCard(null)
+    setAnswers(questions.map(() => ''))
+    // Leaving a shared card should offer the device's draft before discarding it.
+    if (saved && card) { setStep(0); return }
+    setSaved(null)
+    saveLocal(wrappedDraftKey, null)
+    move(0)
+  }
+  async function advance(skip = false) {
     if (busy) return
-    if (!sanitizeText(answers[step], step === 0 ? 25 : 75)) { setError('Add an answer to continue.'); return }
-    if (step < questions.length - 1) { move(step + 1); return }
+    const values = answers.map((answer, index) => sanitizeText(answer, index === 0 ? 25 : 75))
+    if (!question.optional && !values[step]) { setError('Add an answer to continue.'); return }
+    if (skip) {
+      values[step] = ''
+      setAnswers(values)
+    }
+    if (step < questions.length - 1) {
+      saveWrappedDraft(step + 1, values)
+      move(step + 1)
+      return
+    }
     setBusy(true)
-    const [word, win, survived, song, energy] = answers.map((answer, index) => sanitizeText(answer, index === 0 ? 25 : 75))
-    const generated = await requestGeneration('wrapped-title', { survived, energy })
+    const [, , survived, , energy, taking, credit] = values
+    const generated = await requestGeneration('wrapped-title', {
+      survived, energy, ...(taking && { taking }), ...(credit && { credit }),
+    })
     // Legacy titles still decode old cards verbatim. Keep new offline titles within 3–5 words.
     const offline = wrappedTitle(survived, energy)
     const words = offline.split(/\s+/).length
     const title = generated?.value ?? (words >= 3 && words <= 5 ? offline : 'My Year in Full')
     track('wrapped_completed')
-    setCard({ kind: 'wrapped', from: '', title, theme: 'purple', text: wrappedText([word, win, survived, song, energy]) })
+    saveLocal(wrappedDraftKey, null)
+    setSaved(null)
+    setCard({ kind: 'wrapped', from: '', title, theme: 'purple', text: wrappedText(values) })
     setBusy(false)
     celebrate()
   }
   return <>
-    <Heading eyebrow="YOUR 2026" title="Wrapped" description="Five quick questions about your year. Then you’ll have a story you can share." />
+    <Heading eyebrow="YOUR 2026" title="Wrapped" description="Seven quick questions about your year. Skip the last two if you like." />
     <div className={pair}>
-      <form className={surface} onSubmit={submit}>
-        <label htmlFor="wrapped-progress" className="text-sm font-semibold text-gold">Question {step + 1} of {questions.length}</label>
-        <progress id="wrapped-progress" className="mt-2 block h-2 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-track [&::-webkit-progress-value]:bg-gold [&::-moz-progress-bar]:bg-gold" max={questions.length} value={step + 1} />
-        <h2 tabIndex={-1} ref={focus} id="question" className="mt-5 font-display text-2xl font-bold">{question.prompt}</h2>
-        {question.options ? <SelectField key={step} label={question.prompt} labelId="question"
+      {saved && !card ? <section className={surface}>
+        <h2 className="font-display text-xl font-bold sm:text-2xl">Step {saved.step + 1} of {questions.length}</h2>
+        <p className="mt-2 text-sm text-muted">Your unfinished Wrapped is saved on this device.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className={primary} onClick={() => {
+            setAnswers(saved.answers); move(saved.step); setSaved(null)
+          }}>Continue where you left off</button>
+          <button type="button" className={secondary} onClick={startOver}>Start over</button>
+        </div>
+      </section> : <form className={surface} onSubmit={event => { event.preventDefault(); void advance() }}>
+        <div className="flex items-center gap-3">
+          <label htmlFor="wrapped-progress" className="shrink-0 text-sm font-semibold text-gold">Step {step + 1} of {questions.length}</label>
+          <progress id="wrapped-progress" className="block h-1.5 min-w-0 flex-1 overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-track [&::-webkit-progress-value]:bg-gold [&::-moz-progress-bar]:bg-gold" max={questions.length} value={step + 1} />
+          {question.optional && <span className="text-sm text-muted">Optional</span>}
+        </div>
+        <h2 tabIndex={-1} ref={focus} id="question" className="mt-3 font-display text-xl leading-tight font-bold sm:text-2xl">{question.prompt}</h2>
+        {question.pills ? <div role="group" aria-labelledby="question" className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4 sm:gap-2">
+          {question.pills.map(option => <button key={option} type="button" disabled={busy}
+            aria-pressed={answers[step] === option} onClick={() => update(option)}
+            className="min-h-11 rounded-full border border-button-edge bg-button px-1 py-1 text-sm leading-tight font-semibold text-strong aria-pressed:border-gold aria-pressed:bg-gold aria-pressed:text-ink">
+            {option}
+          </button>)}
+        </div> : question.options ? <SelectField key={step} label={question.prompt} labelId="question"
           options={question.options} value={answers[step]} onChange={update} placeholder="Choose an answer" required /> : <input key={step} aria-labelledby="question" className={`${control} mt-3`} value={answers[step]} onChange={event => update(event.target.value)} maxLength={step === 0 ? 25 : 75} placeholder={question.placeholder} />}
         {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
-        <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          {step > 0 && <button className={secondary} type="button" onClick={() => move(step - 1)}><ArrowLeft size={16} /> Back</button>}
-          <button className={primary} disabled={busy}>{busy ? 'Wrapping…' : step === 4 ? 'Make my Wrapped' : 'Next question'} <ArrowRight size={16} /></button>
-          {card && <button type="button" className={secondary} onClick={() => { window.history.replaceState(window.history.state, '', window.location.pathname); setCard(null); setAnswers(['', '', '', '', '']); move(0) }}>Start over</button>}
+        <div className={`mt-3 grid gap-2 sm:flex sm:flex-wrap sm:items-center max-sm:[&>button]:px-1.5 max-sm:[&>button:last-child:nth-child(odd)]:col-span-2 max-sm:[&>button>svg]:hidden ${step ? 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'}`}>
+          {step > 0 && <button className={secondary} type="button" disabled={busy} onClick={() => {
+            saveWrappedDraft(step - 1, answers); move(step - 1)
+          }}><ArrowLeft size={16} /> Back</button>}
+          <button className={primary} disabled={busy}>{busy ? 'Wrapping…' : step === questions.length - 1 ? 'Make my Wrapped' : 'Next question'} <ArrowRight size={16} /></button>
+          {question.optional && <button type="button" disabled={busy} className={secondary} onClick={() => void advance(true)}>Skip</button>}
+          {(card || step > 0 || answers[0]) && <button type="button" disabled={busy} className={secondary} onClick={startOver}>Start over</button>}
         </div>
-      </form>
+      </form>}
       <Result busy={busy} card={card} fallback={{ kind: 'wrapped', from: '', title: 'Plot Twist Champion', theme: 'purple', text: 'My 2026 in a word: Growth\nBiggest win: Showing up for myself\nI survived: All of the above\nOn repeat: Essence\n2027 energy: Peace' }} />
     </div>
   </>
@@ -228,7 +394,7 @@ function ReportDialog({ target, id, onClose }: { target: 'post' | 'spot'; id: st
         </div>
         {error && <p role="alert" className="mt-2 text-sm text-error">{error}</p>}
       </form>}
-    <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+    <div className="mt-3 flex flex-wrap justify-end gap-2 max-sm:[&>button]:w-auto">
       <button type="button" className={secondary} onClick={() => dialog.current?.close()}>{state === 'sent' ? 'Done' : 'Cancel'}</button>
       {state !== 'sent' && <button form="report-form" className={primary} disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Send report'}</button>}
     </div>
@@ -351,17 +517,17 @@ export function Wall() {
     <Heading eyebrow="LEAVE IT IN 2026" title="The Wall" description="What do you want to get off your chest before midnight?" icon={<MessageCircle size={17} />} />
     <form onSubmit={submit} className={surface}>
       <input hidden name="website" tabIndex={-1} autoComplete="off" />
-      <label className={field}>What are you leaving behind?<textarea className={`${control} block min-h-24 resize-y`} value={text} disabled={busy} maxLength={240} onChange={event => setText(event.target.value)} placeholder="I’m leaving behind…" /></label>
+      <label className={field}>What are you leaving behind?<textarea className={`${control} block min-h-20 resize-y`} value={text} disabled={busy} maxLength={240} onChange={event => setText(event.target.value)} placeholder="I’m leaving behind…" /></label>
       <div className="mt-2 flex items-start justify-between gap-3 text-sm text-muted"><span>Posts are anonymous. Leave out names and contact details.</span><span className="shrink-0 tabular-nums">{text.length}/240</span></div>
-      <div className="mt-4 sm:max-w-xs">
+      <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,20rem)_auto] sm:items-end sm:justify-start">
         <SelectField label="Category" options={categories} value={category} onChange={setCategory} />
+        <button className={primary} disabled={busy}>{busy ? 'Posting…' : 'Post anonymously'} <ArrowRight size={16} /></button>
       </div>
-      <button className={`${primary} mt-5`} disabled={busy}>{busy ? 'Posting…' : 'Post anonymously'} <ArrowRight size={16} /></button>
       {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
       <p role="status" className="mt-3 text-sm text-gold empty:mt-0">{status}</p>
     </form>
-    <div className="mt-6 mb-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-      <h2 className="font-display text-2xl font-bold">On the wall <span className="text-sm text-muted">({visible.length})</span></h2>
+    <div className="mt-4 mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+      <h2 className="font-display text-xl font-bold sm:text-2xl">On the wall <span className="text-sm text-muted">({visible.length})</span></h2>
       <div className="w-full sm:w-56">
         <SelectField label="Filter by category" options={['All', ...categories] as const} value={filter} onChange={setFilter} />
       </div>
@@ -372,7 +538,7 @@ export function Wall() {
     <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
       {announcement && <span key={announcement}>New post on the wall</span>}
     </div>
-    <div className="columns-1 gap-4 [overflow-anchor:none] sm:columns-2 lg:columns-3">{visible.map(post => <article key={post.id} className={`${surface} mb-4 break-inside-avoid`}>
+    <div className="columns-1 gap-3 [overflow-anchor:none] sm:columns-2 lg:columns-3">{visible.map(post => <article key={post.id} className={`${surface} mb-3 break-inside-avoid`}>
       <span className="rounded-full border px-2.5 py-1 text-[12px] font-semibold" style={{ color: `color-mix(in srgb, ${colors[post.category]} var(--accent-weight), #21112e)`, borderColor: `${colors[post.category]}66` }}>{post.category}</span>
       <p className="mt-3 text-sm leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">{post.text}</p>
       <div className="mt-1 flex items-center justify-between text-sm text-muted">
@@ -521,7 +687,7 @@ function MapCanvas({ spots, coords, onPick, onEdit }: {
       const pin = document.createElement('div')
       pin.style.cssText = 'width:22px;height:22px;border:2px solid white;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px #0008'
       pin.style.backgroundColor = spotColors[spot.type]
-      const icon = L.divIcon({ html: pin, className: '', iconSize: [22, 22], iconAnchor: [11, 26], popupAnchor: [0, -26] })
+      const icon = L.divIcon({ html: pin, className: 'oya-pin', iconSize: [44, 44], iconAnchor: [22, 37], popupAnchor: [0, -26] })
       L.marker([spot.lat, spot.lng], { icon, title: spot.name }).bindPopup(label).addTo(pins)
     }
     return () => { pins.remove() }
@@ -534,7 +700,7 @@ function MapCanvas({ spots, coords, onPick, onEdit }: {
     const icon = map.L.divIcon({
       className: 'flex items-center justify-center',
       html: '<span class="block size-5 rounded-full border-2 border-white bg-[#171020] shadow-md"></span>',
-      iconSize: [40, 40], iconAnchor: [20, 20],
+      iconSize: [44, 44], iconAnchor: [22, 22],
     })
     const marker = map.L.marker([lat, lng], { icon, draggable: true, title: 'Drag to adjust location', zIndexOffset: 1000 })
       .addTo(map.instance)
@@ -613,7 +779,7 @@ function SpotRow({ spot, hidden }: { spot: Spot; hidden: boolean }) {
   const address = spotAddress(spot)
   const destination = spot.lat != null && spot.lng != null
     ? `${spot.lat},${spot.lng}` : encodeURIComponent(address)
-  return <li hidden={hidden} className="space-y-2 py-4 wrap-anywhere">
+  return <li hidden={hidden} className="space-y-1.5 py-3 wrap-anywhere">
     <div className="flex items-center gap-2 text-sm text-muted">
       <span className="size-3 rounded-full" style={{ backgroundColor: spotColors[spot.type] }} />{spotTypes[spot.type]}
     </div>
@@ -622,7 +788,7 @@ function SpotRow({ spot, hidden }: { spot: Spot; hidden: boolean }) {
     {address && <p className="text-sm text-muted wrap-anywhere">{address}</p>}
     {spot.bus_stop && <p className="text-sm text-muted">Closest bus stop: {spot.bus_stop}</p>}
     <p aria-live="polite" className="text-sm">{count} going</p>
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-2 pt-1 [&>*]:w-auto">
       <button className={primary} disabled={state !== 'idle'} onClick={rsvp}>{state === 'done' ? "You're going" : state === 'busy' ? 'Saving…' : 'RSVP'}</button>
       {destination && <a className={secondary} href={`https://www.google.com/maps/dir/?api=1&destination=${destination}`} target="_blank" rel="noopener noreferrer">Get Directions</a>}
     </div>
@@ -785,7 +951,7 @@ function AddressSearch({ onManual, onPick }: {
     <p role="status" className="mt-2 text-sm text-muted empty:mt-0">{message}</p>
     <p role="status" className="sr-only">{results.length > 0 && `${results.length} search results available`}</p>
     {!searching && results.length > 0 && <ul id="address-options" role="listbox" aria-label="Address results"
-      className="mt-2 max-h-60 overflow-y-auto overscroll-contain divide-y divide-line rounded-lg border border-input-edge bg-panel">
+      className="mt-2 max-h-[min(28dvh,13rem)] overflow-y-auto overscroll-contain divide-y divide-line rounded-lg border border-input-edge bg-panel">
       {results.map((item, index) => <li key={index} id={'address-option-' + index} role="option"
         aria-selected={index === active} onMouseDown={event => event.preventDefault()} onClick={() => choose(item)}
         className="flex min-h-11 cursor-pointer items-center px-3 py-2 text-sm wrap-anywhere hover:bg-button-hover aria-selected:bg-active aria-selected:text-gold">{item.label}</li>)}
@@ -793,12 +959,18 @@ function AddressSearch({ onManual, onPick }: {
     {term && <button type="button" className="block min-h-11 w-full py-2 text-left text-sm text-gold underline sm:w-auto" onClick={() => onManual(query.trim())}>
       Can't find your address? Enter it manually
     </button>}
-    <a className="text-xs text-muted underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+    <a className="inline-flex min-h-11 items-center text-xs text-muted underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
   </div>
 }
 
 export function CommunityMap() {
   const placeForm = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    const area = placeForm.current?.elements.namedItem('area')
+    if (area instanceof HTMLInputElement && !area.value) {
+      area.value = sanitizeText(readSaved('oya27_map_city') ?? '', 50)
+    }
+  }, [])
   const [placeType, setPlaceType] = useState<SpotType>(spotKeys[0])
   const [editing, setEditing] = useState<Spot | null>(null)
   const [reporting, setReporting] = useState(false)
@@ -887,6 +1059,7 @@ export function CommunityMap() {
         return
       }
       form.reset()
+      saveLocal('oya27_map_city', address?.city || area)
       track('map_spot_submitted')
       setEditing(null)
       setCoords(null)
@@ -903,20 +1076,20 @@ export function CommunityMap() {
       <SelectField label="Filter by place type" options={['all', ...spotKeys] as const} value={filter}
         onChange={setFilter} display={type => type === 'all' ? 'All' : spotTypes[type]} />
     </div>
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.55fr_1fr]">
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.55fr_1fr]">
       <MapCanvas spots={visibleSpots} coords={coords} onPick={pickLocation} onEdit={suggestEdit} />
-      <section className={`${surface} lg:min-h-[220px] lg:max-h-[480px] lg:overflow-y-auto`}>
+      <section className={`${surface} max-h-[min(60dvh,480px)] overflow-y-auto lg:min-h-[220px] lg:max-h-[480px]`}>
         {!isEmpty && <h2 className="font-display text-xl font-bold">Places to go</h2>}
         {loadFailed ? <div role="alert" className="mt-2 text-sm">
-          Couldn’t load places. <button className="text-gold underline" onClick={() => setLoadFailed(false)}>Try again</button>
+          Couldn’t load places. <button className="min-h-11 text-gold underline" onClick={() => setLoadFailed(false)}>Try again</button>
         </div> : !spots ? <ListSkeleton />
-          : isEmpty ? <div className="flex h-full flex-col items-center justify-center py-3 text-center">
+          : isEmpty ? <div className="flex h-full flex-col items-center justify-center py-1 text-center">
             <MapPin aria-hidden="true" className="mb-3 size-10 rounded-full bg-gold/10 p-2 text-gold" />
-            <h2 className="font-display text-2xl font-bold">No crossover spots yet</h2>
+            <h2 className="font-display text-xl font-bold sm:text-2xl">No crossover spots yet</h2>
             <p className="mt-2 max-w-[36ch] text-sm leading-relaxed text-muted">
               Know a real church crossover, fireworks spot, or party? Add it below — we review and approve real spots.
             </p>
-            <a className={`${primary} mt-5`} href="#submit-place">Add a spot <ArrowRight size={16} className="rotate-90" aria-hidden="true" /></a>
+            <a className={`${primary} mt-3`} href="#submit-place">Add a spot <ArrowRight size={16} className="rotate-90" aria-hidden="true" /></a>
           </div>
           : <>
             {visibleSpots?.length === 0 && <p role="status" className="mt-2 text-sm text-muted">No places match this filter yet.</p>}
@@ -924,9 +1097,9 @@ export function CommunityMap() {
           </>}
       </section>
     </div>
-    <form ref={placeForm} id="submit-place" onReset={() => { setPlaceType(spotKeys[0]); setManual(null) }} tabIndex={-1} onSubmit={submit} className={`${surface} mt-5 scroll-mt-4 ${isEmpty ? 'ring-1 ring-gold/60' : ''}`}>
+    <form ref={placeForm} id="submit-place" onReset={() => { setPlaceType(spotKeys[0]); setManual(null) }} tabIndex={-1} onSubmit={submit} className={`${surface} mt-3 scroll-mt-4 ${isEmpty ? 'ring-1 ring-gold/60' : ''}`}>
       <input hidden name="website" tabIndex={-1} autoComplete="off" />
-      <h2 className={`font-display text-2xl font-bold ${isEmpty ? 'text-gold' : ''}`}>Submit a place</h2>
+      <h2 className={`font-display text-xl font-bold sm:text-2xl ${isEmpty ? 'text-gold' : ''}`}>Submit a place</h2>
       {editing ? <div className="mt-1 text-sm text-muted">
         <p>Suggested changes stay pending until we approve them. The current listing stays visible.</p>
         <button type="button" className="mr-5 min-h-11 text-gold underline" disabled={busy} onClick={() => setReporting(true)}>Report this spot</button>
@@ -937,7 +1110,7 @@ export function CommunityMap() {
           setError('')
         }}>Cancel edit</button>
       </div> : <p className="mt-1 text-sm text-muted">Search, tap the map or enter an address manually. We review each place before it appears on the map.</p>}
-      <fieldset disabled={busy} className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+      <fieldset disabled={busy} className="mt-3 grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
         <label className={field}>Event or location name<input className={control} required name="name" maxLength={70} /></label>
         <label className={field}>{manual ? 'Area (optional)' : 'Place or city'}<input className={control} required={!manual} name="area" maxLength={50} /></label>
         <SelectField label="Type" name="type" required options={spotKeys} value={placeType}
@@ -951,15 +1124,19 @@ export function CommunityMap() {
             setError('')
           }} /> : <div className="min-w-0 sm:col-span-2">
           <p role="status" className="mb-3 text-sm text-muted">Enter the full address. No map pin needed.</p>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {addressKeys.map(key => {
-              const optional = key === 'postal_code' || key === 'bus_stop'
-              return <label className={field} key={key}>{addressLabels[key]}{optional && ' (optional)'}
+          {[false, true].map(optional => {
+            const fields = <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3" key="required">
+              {addressKeys.filter(key => (key === 'postal_code' || key === 'bus_stop') === optional).map(key =>
+                <label className={field} key={key}>{addressLabels[key]}{optional && ' (optional)'}
                 <input className={control} required={!optional} maxLength={160} name={key} value={manual[key]}
                   onChange={event => setManual({ ...manual, [key]: event.target.value })} />
-              </label>
-            })}
-          </div>
+                </label>)}
+            </div>
+            return optional ? <details key="optional" className="mt-2 text-sm">
+              <summary className="min-h-11 cursor-pointer py-3 text-muted">Postal code and bus stop (optional)</summary>
+              {fields}
+            </details> : fields
+          })}
           <button type="button" className="min-h-11 text-sm text-gold underline" onClick={() => { setManual(null); setError('') }}>Back to address search</button>
         </div>}
         <p aria-live="polite" className="min-w-0 text-sm wrap-anywhere text-muted empty:-mt-3 sm:col-span-2">
@@ -978,7 +1155,7 @@ const devOrigin = 'https://oya27.vercel.app'
 const apiExamples = [
   { path: '/api/countdown', details: 'Returns { serverTime, target, secondsLeft }', query: '' },
   { path: '/api/og/wish', details: 'Query parameters: from, to, text, template', query: '?from=Tobi&to=Amina&text=Happy%20New%20Year%202027&template=gold' },
-  { path: '/api/og/wrapped', details: 'Query parameters: title, word, win, survived, song, energy', query: '?title=My%202026%20Wrapped&word=Growth&win=My%20first%20flat&survived=Work&song=Essence&energy=Peace' },
+  { path: '/api/og/wrapped', details: 'Query parameters: title, word, win, survived, song, energy. Optional: taking, credit.', query: '?title=My%202026%20Wrapped&word=Growth&win=My%20first%20flat&survived=Work&song=Essence&energy=Peace' },
 ]
 
 function DevCopyButton({ value, label, className }: { value: string; label: string; className: string }) {
@@ -1041,16 +1218,16 @@ export function Dev() {
   }, [label])
   return <>
     <Heading eyebrow="FOR DEVELOPERS" title="Embed the countdown." description="Copy the code below and paste it into your website where you want the countdown." icon={<CodeXml size={17} />} />
-    <div className={pair}>
+    <div className={`${pair} md:grid-cols-2`}>
       <section className={surface}>
-        <h2 className="font-display text-2xl font-bold">Your embed snippet</h2>
+        <h2 className="font-display text-xl font-bold sm:text-2xl">Your embed snippet</h2>
         <label className={`${field} mt-3`}>Widget label<input maxLength={48} value={name} onChange={event => setName(event.target.value)} className={control} /></label>
-        <textarea aria-label="Embed code" readOnly rows={4} value={snippet} onClick={event => event.currentTarget.select()} className={`${control} mt-4 max-h-72 min-h-40 field-sizing-content resize-y font-mono wrap-anywhere sm:min-h-28`} />
+        <textarea aria-label="Embed code" readOnly rows={3} value={snippet} onClick={event => event.currentTarget.select()} className={`${control} mt-3 max-h-52 min-h-24 field-sizing-content resize-y font-mono text-sm! leading-snug wrap-anywhere`} />
         <DevCopyButton className={`${primary} mt-3`} value={snippet} label="Copy snippet" />
-        <p className="mt-4 text-sm text-muted">Paste it where you want the widget to appear.</p>
+        <p className="mt-2 text-sm text-muted">Paste it where you want the widget to appear.</p>
       </section>
       <section className={surface}>
-        <h2 className="font-display text-2xl font-bold">Widget preview</h2>
+        <h2 className="font-display text-xl font-bold sm:text-2xl">Widget preview</h2>
         <div className="relative mt-3 min-h-32">
           {preview === 'loading' && <div role="status" className="absolute inset-0 max-w-[420px]">
             <span className="sr-only">Loading widget preview</span>
@@ -1071,15 +1248,17 @@ export function Dev() {
       </section>
     </div>
     <section className={`${surface} mt-5`}>
-      <h2 className="font-display text-2xl font-bold">API</h2>
+      <h2 className="font-display text-xl font-bold sm:text-2xl">API</h2>
       <div className="divide-y divide-line">
         {apiExamples.map(({ path, details, query }) => {
           const url = path.startsWith('/api/og/') ? versionImage(devOrigin + path + query) : devOrigin + path + query
-          return <div key={path} className="flex flex-col items-start gap-3 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+          return <div key={path} className="flex flex-col items-start gap-2 py-3 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 max-w-full text-sm wrap-anywhere">
               <code className="font-semibold text-gold">GET {path}</code>
               <p className="mt-1 text-muted">{details}</p>
-              <a href={url} className="mt-1 block text-sm text-muted underline" target="_blank" rel="noreferrer">{url}</a>
+              <a href={url} className="mt-1 inline-flex min-h-11 max-w-full items-center text-sm text-muted underline" target="_blank" rel="noreferrer">
+                <span className="lg:hidden">Open example</span><span className="hidden lg:block">{url}</span>
+              </a>
             </div>
             <DevCopyButton className={`${secondary} shrink-0`} value={url} label="Copy URL" />
           </div>
