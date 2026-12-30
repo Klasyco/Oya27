@@ -46,7 +46,10 @@ for (const [path, image, height, alt, canonical = path] of [
     }
     assert.equal(new URL(tags.get('og:url')).href, site + canonical)
     assert.equal(tags.get('og:title'), titles[new URL(path, site).pathname])
-    assert.equal(tags.get('og:image'), image)
+    const version = tags.get('oya27-version')
+    assert.ok(version && version !== 'undefined')
+    const versioned = image + (image.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(version)
+    assert.equal(tags.get('og:image'), versioned)
     assert.equal(tags.get('og:image:width'), height === 630 ? '1200' : '1080')
     if (path === '/') {
       assert.equal(head.match(/property="og:image"/g)?.length, 1)
@@ -58,7 +61,7 @@ for (const [path, image, height, alt, canonical = path] of [
     }
     assert.equal(tags.get('og:image:height'), String(height))
     assert.equal(tags.get('og:image:alt'), alt)
-    assert.equal(tags.get('twitter:image'), image)
+    assert.equal(tags.get('twitter:image'), versioned)
     assert.equal(tags.get('twitter:card'), 'summary_large_image')
     for (const field of ['title', 'description']) {
       assert.ok(tags.get('og:' + field))
@@ -76,6 +79,19 @@ test('the static homepage PNG is 1200x630 and under 250 KB', async () => {
   assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a')
   assert.equal(png.readUInt32BE(16), 1200)
   assert.equal(png.readUInt32BE(20), 630)
+})
+
+test('live version agrees with all revalidated page shells', async () => {
+  const response = await fetch(new URL('/api/version', origin))
+  assert.match(response.headers.get('cache-control'), /no-store/)
+  const { version } = await response.json()
+  assert.ok(version)
+  for (const path of ['/', '/wish', '/wrapped', '/map', '/wall', '/dev', '/celebration']) {
+    const page = await fetch(new URL(path, origin))
+    assert.equal(page.status, 200, path)
+    assert.match(page.headers.get('cache-control'), /no-cache|no-store|max-age=0\b/, path)
+    assert.ok((await page.text()).includes(`name="oya27-version" content="${version}"`), path)
+  }
 })
 
 test('a Wrapped ID renders the same PNG as the original title and answers', async () => {
@@ -141,5 +157,14 @@ for (const [kind, width, height, sample] of [
     assert.equal(png.readUInt32BE(16), width)
     assert.equal(png.readUInt32BE(20), height)
     assert.equal(png.subarray(-8, -4).toString(), 'IEND')
+    if (kind !== 'home') {
+      assert.match(response.headers.get('cache-control'), /must-revalidate/)
+      const { version } = await (await fetch(new URL('/api/version', origin))).json()
+      url.searchParams.set('v', version)
+      const current = await fetch(url)
+      assert.equal(current.status, 200)
+      assert.match(current.headers.get('cache-control'), /must-revalidate/)
+      assert.ok(png.equals(Buffer.from(await current.arrayBuffer())))
+    }
   })
 }

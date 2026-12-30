@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { versionImage } from '../lib/deployment'
 import { Download, Link2, MessageCircle, Share2 } from 'lucide-react'
 import { cardHeight, cardLabel, cardLink, cardQuery, palettes, type Card } from '../lib/cards'
 
@@ -70,7 +71,7 @@ function canShareFile(file: File) {
 }
 
 async function fetchImage(card: Card, signal: AbortSignal) {
-  const url = `/api/og/${card.kind}?${cardQuery(card)}`
+  const url = versionImage(`/api/og/${card.kind}?${cardQuery(card)}`)
   const response = await fetch(url, { signal })
   if (!response.ok || !response.headers.get('content-type')?.includes('image/png')) throw Error('PNG unavailable')
   const blob = await response.blob()
@@ -110,9 +111,10 @@ export default function ShareButtons({ card }: { card: Card }) {
     const timeout = window.setTimeout(() => controller.abort(), 10000)
     setFile(null)
     setFailed(false)
+    setStatus('')
     const request = fetchImage(card, controller.signal)
       .catch(error => {
-        if (!active) throw error
+        if (!active || card.kind === 'wrapped') throw error
         return canvasImage(card)
       })
       .then(blob => new File([blob], `oya27-${card.kind}.png`, { type: 'image/png' }))
@@ -187,7 +189,11 @@ export default function ShareButtons({ card }: { card: Card }) {
     <p className="mt-3 text-center text-sm text-muted">Anyone with the card link can read its contents. {file && (unsupported ? 'WhatsApp downloads the PNG first so you can attach it.' : 'Choose WhatsApp in the share sheet to send the PNG.')}</p>
     {link && <input aria-label="Card link" readOnly value={link} onFocus={event => event.currentTarget.select()} className="mt-2 min-h-11 w-full min-w-0 rounded-lg border border-share-edge bg-ink px-3 text-base sm:text-sm" />}
     <div role="status" className="mt-2 text-center text-sm text-gold">
-      {failed ? <button type="button" className="underline" onClick={() => setRetry(n => n + 1)}>Couldn’t prepare PNG. Try again</button> : !file && !status ? 'Preparing PNG…' : status}
+      {failed && <>
+        Couldn’t prepare the PNG. You can still copy the card link.{' '}
+        <button type="button" className="min-h-11 px-2 underline" onClick={() => setRetry(n => n + 1)}>Retry</button>
+      </>}
+      {status || (!file && !failed ? 'Preparing PNG…' : '')}
       {whatsapp && <> <a className="underline" href={whatsapp} target="_blank" rel="noopener noreferrer">Open WhatsApp</a></>}
     </div>
   </div>

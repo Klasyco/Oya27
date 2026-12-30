@@ -1,5 +1,4 @@
-import { clean, Lines, loadBackground, png, Watermark } from '../../../../lib/og'
-import { enforceRateLimit } from '../../../../lib/rate-limit'
+import { clean, Lines, loadBackground, png, serveCard, Watermark } from '../../../../lib/og'
 import { parseCard } from '../../../../lib/cards'
 
 export const runtime = 'nodejs'
@@ -28,8 +27,10 @@ function backgroundsFor(survived: string, energy: string) {
 }
 
 export async function GET(request: Request) {
-  const limited = enforceRateLimit(request, 'og:wrapped', 10, 60_000)
-  if (limited) return limited
+  return serveCard(request, 'wrapped', renderCard)
+}
+
+async function renderCard(request: Request) {
   const params = new URL(request.url).searchParams
   const shared = params.has('id') ? parseCard('wrapped', params) : null
   const title = clean(shared?.title ?? params.get('title'), 84)
@@ -48,6 +49,11 @@ export async function GET(request: Request) {
   const energy = answers.find(row => row.key === 'energy')?.value ?? ''
   const [primary, fallback] = backgroundsFor(survived, energy)
   const background = await loadBackground(primary) ?? (fallback ? await loadBackground(fallback) : null)
+  if (!background) {
+    return Response.json({ error: 'Card artwork unavailable. Please retry.' }, {
+      status: 503, headers: { 'Cache-Control': 'no-store' },
+    })
+  }
   const gold = '#f5cb73'
   return png(
     <div style={{ display: 'flex', flexDirection: 'column', width: 1080, height: 1920, backgroundColor: '#070510', backgroundImage: 'radial-gradient(ellipse at 50% 0%, #28133b, #070510 72%)', overflow: 'hidden' }}>

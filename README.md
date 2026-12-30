@@ -31,7 +31,7 @@ Limits apply per running instance. Browser limits use an HttpOnly cookie alongsi
 | GET `/api/geocode` | 5 per 10 seconds | IP and browser |
 | GET `/api/geocode/photon` | 15 per 10 seconds | IP and browser |
 | POST `/api/wish-text`, `/api/wrapped-title` | 10 each per minute | IP |
-| GET `/api/og/wish`, `/api/og/wrapped` | 10 each per minute | IP |
+| GET `/api/og/wish`, `/api/og/wrapped` | 30 each per minute | IP |
 | GET `/api/countdown` | 60 per minute | IP |
 
 The homepage PNG and home OG route are static. Feed reads and RSVP have no application rate limit. The browser RSVP flag only prevents repeat clicks in that browser. The public Supabase submission and RSVP functions can be called independently of the Next.js handlers. For stronger enforcement, restrict direct RPC access and apply shared quotas at the edge or database. Rotate keys that have been shared in chat or committed.
@@ -39,3 +39,9 @@ The homepage PNG and home OG route are static. Feed reads and RSVP have no appli
 ## Card artwork
 
 The OG routes use the 22 JPEGs in `public/cards/`. Keep the editable source PNGs in `design/cards/` outside the public deployment. The celebration player uses the two 720p videos and posters in `public/videos/`.
+
+## Deployment freshness
+
+HTML revalidates on navigation. Image URLs carry the Git commit SHA or a build UUID in `v`. Card page links stay unchanged. Open tabs check `/api/version` on load, when visible again, on reconnect and every five minutes while visible. Refresh reloads the current URL, so finish any unsaved work first. Later dismisses the prompt for that version in this tab.
+
+If stale HTML persists after deployment, verify the linked project and run `vercel cache purge --type cdn` manually if needed. Older CLI versions supported `vercel cache purge --type cdn --yes`. The current [CLI documentation](https://vercel.com/docs/cli/cache) deprecates `--yes`. Review the scope before confirming a project-wide purge. Leave hashed `/_next/static/*` assets immutable and avoid targeting them for deletion. WhatsApp and Telegram control their own preview caches.

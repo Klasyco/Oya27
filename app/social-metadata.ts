@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { versionImage } from '../lib/deployment'
 
 const homepageImage = {
   url: '/api/og/home',
@@ -8,6 +9,7 @@ const homepageImage = {
 }
 
 export function socialMetadata(url: string, title: string, description: string, image = homepageImage): Metadata {
+  const imageUrl = versionImage(image.url)
   return {
     title,
     description,
@@ -19,6 +21,7 @@ export function socialMetadata(url: string, title: string, description: string, 
       type: 'website',
       images: [{
         ...image,
+        url: imageUrl,
         type: 'image/png',
       }],
     },
@@ -26,7 +29,7 @@ export function socialMetadata(url: string, title: string, description: string, 
       card: 'summary_large_image',
       title,
       description,
-      images: [image.url],
+      images: [imageUrl],
     },
   }
 }

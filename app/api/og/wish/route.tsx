@@ -1,5 +1,4 @@
-import { clean, Lines, loadBackground, png, Watermark } from '../../../../lib/og'
-import { enforceRateLimit } from '../../../../lib/rate-limit'
+import { clean, Lines, loadBackground, png, serveCard, Watermark } from '../../../../lib/og'
 import { palettes, wishTemplate, type WishTemplate } from '../../../../lib/wish-templates'
 
 export const runtime = 'nodejs'
@@ -30,8 +29,10 @@ const backgrounds: Record<WishTemplate, string> = {
 }
 
 export async function GET(request: Request) {
-  const limited = enforceRateLimit(request, 'og:wish', 10, 60_000)
-  if (limited) return limited
+  return serveCard(request, 'wish', renderCard)
+}
+
+async function renderCard(request: Request) {
   const params = new URL(request.url).searchParams
   const from = clean(params.get('from'), 48)
   // Older share links include the prefix in the receiver field.
@@ -41,6 +42,11 @@ export async function GET(request: Request) {
 
   const template = wishTemplate(params.get('template'))
   const background = await loadBackground(backgrounds[template])
+  if (!background) {
+    return Response.json({ error: 'Card artwork unavailable. Please retry.' }, {
+      status: 503, headers: { 'Cache-Control': 'no-store' },
+    })
+  }
   const palette = palettes[template]
   const theme = template === 'gold' || template === 'purple' || template === 'green-naija'
     ? themes[template]

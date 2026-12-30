@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, CodeXml, Copy, Gift, MapPin, Messa
 import type { Map as LeafletMap } from 'leaflet'
 import { celebrate } from '../components/Fireworks'
 import { track } from '../lib/metrics'
+import { versionImage } from '../lib/deployment'
 import SelectField from '../components/SelectField'
 import Skeleton, { CardSkeleton, ListSkeleton } from '../components/Skeleton'
 import CelebrationVideo from '../components/CelebrationVideo'
@@ -1073,7 +1074,7 @@ export function Dev() {
       <h2 className="font-display text-2xl font-bold">API</h2>
       <div className="divide-y divide-line">
         {apiExamples.map(({ path, details, query }) => {
-          const url = devOrigin + path + query
+          const url = path.startsWith('/api/og/') ? versionImage(devOrigin + path + query) : devOrigin + path + query
           return <div key={path} className="flex flex-col items-start gap-3 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 max-w-full text-sm wrap-anywhere">
               <code className="font-semibold text-gold">GET {path}</code>

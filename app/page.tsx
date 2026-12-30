@@ -1,5 +1,6 @@
 import App from '../src/App'
 import { socialMetadata } from './social-metadata'
+import { versionImage } from '../lib/deployment'
 
 const image = {
   url: 'https://oya27.vercel.app/og-home.png',
@@ -22,7 +23,7 @@ export const metadata = {
   authors: [{ name: 'Oya27' }],
   // Next strips the root slash from openGraph.url. Emit it once via React's head metadata.
   openGraph: { ...social.openGraph, url: undefined },
-  twitter: { ...social.twitter, images: [image] },
+  twitter: { ...social.twitter, images: [{ ...image, url: versionImage(image.url) }] },
 }
 
 export default function Page() {

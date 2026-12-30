@@ -3,6 +3,45 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ReactElement } from 'react'
 import { sanitizeText } from './sanitize'
+import { enforceRateLimit } from './rate-limit'
+import { deployVersion } from './deployment'
+
+export async function serveCard(request: Request, kind: 'wish' | 'wrapped', render: (request: Request) => Promise<Response>) {
+  const limited = enforceRateLimit(request, 'og:' + kind, 30, 60_000)
+  if (limited) {
+    console.warn(`event=og_rate_limit route=${kind} status=429 retry_after=${limited.headers.get('Retry-After')}`)
+    return limited
+  }
+
+  const failure = (status: number) => {
+    console.error(`event=og_render route=${kind} status=${status}`)
+    return Response.json({ error: 'Could not prepare the PNG. Please retry.' }, {
+      status, headers: { 'Cache-Control': 'no-store' },
+    })
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const deadline = new Promise<Response>(resolve => {
+      timer = setTimeout(() => resolve(failure(504)), 10_000)
+    })
+    const result = render(request).then(async response => {
+      if (!response.ok) return response
+      // Satori renders asynchronously. Finish reading before committing a 200 status.
+      const bytes = await response.arrayBuffer()
+      if (!bytes.byteLength) return failure(500)
+      const headers = new Headers(response.headers)
+      const current = new URL(request.url).searchParams.get('v') === deployVersion
+      headers.set('Cache-Control', 'public, max-age=0, must-revalidate, no-transform')
+      headers.set('Vercel-CDN-Cache-Control', current ? 'public, s-maxage=3600' : 'no-store')
+      return new Response(bytes, { headers })
+    })
+    return await Promise.race([result, deadline])
+  } catch {
+    return failure(500)
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 // Callers select a filename from their fixed template maps, never from raw query text.
 export async function loadBackground(filename: string) {
